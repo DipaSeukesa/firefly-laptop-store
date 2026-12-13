@@ -1,22 +1,59 @@
 import React, { useState } from 'react';
-import { 
-  ArrowRight, Pencil, Trash2, ChevronDown, 
-  Calendar, Clock, TrendingUp, TrendingDown 
+import {
+  ArrowRight,
+  Pencil,
+  Trash2,
+  ChevronDown,
+  Calendar,
+  Clock,
+  TrendingUp,
+  TrendingDown,
+  ListOrdered,
+  Archive,
+  X,
 } from 'lucide-react';
+import IconHint from '../IconHint';
 
-const TransactionTable = ({ 
-  transactions, 
-  wallets, 
-  setShowModal, 
-  handleEdit, 
-  handleDelete 
+const formatWitaAndGmt = (createdAt) => {
+  if (!createdAt) return null;
+  const d = new Date(createdAt);
+  if (Number.isNaN(d.getTime())) return null;
+
+  const wita = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Makassar',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
+
+  const gmt = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
+
+  return `${wita} WITA • ${gmt} GMT`;
+};
+
+const TransactionTable = ({
+  transactions,
+  wallets,
+  setShowModal,
+  handleEdit,
+  handleDelete,
+  viewMode = 'table',
+  setViewMode,
 }) => {
   const [showAll, setShowAll] = useState(false);
   const [collapsedDates, setCollapsedDates] = useState({});
   // STATE BARU: Untuk menyimpan status buka/tutup per bulan
   const [collapsedMonths, setCollapsedMonths] = useState({});
+  const [previewImage, setPreviewImage] = useState(null);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Makassar',
+  }).format(new Date());
 
   const sortedData = [...transactions].sort((a, b) => {
     const dateA = new Date(a.tanggal);
@@ -90,19 +127,57 @@ const TransactionTable = ({
     <div className="bg-slate-900 rounded-[1.5rem] border border-white/10 shadow-xl overflow-hidden backdrop-blur-sm">
       
       {/* --- HEADER UTAMA --- */}
-      <div className="px-5 py-4 border-b border-white/5 flex justify-between items-center bg-white/[0.02]">
-        <div className="flex flex-col">
+      <div className="px-5 py-4 border-b border-white/5 flex justify-between items-center gap-3 bg-white/[0.02]">
+        <div className="flex items-center gap-3">
           <h3 className="font-bold text-xs md:text-sm flex items-center gap-2 text-white">
             <Clock size={14} className="text-indigo-400" />
             {showAll ? 'Riwayat' : 'Hari Ini'}
           </h3>
+
+          {setViewMode && (
+            <div className="relative flex p-1 bg-slate-950/80 border border-slate-800 rounded-xl overflow-hidden">
+              <div
+                className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-lg transition-all duration-300 shadow"
+                style={{
+                  transform: `translateX(${viewMode === 'table' ? '0%' : '100%'})`,
+                  backgroundColor: viewMode === 'table' ? '#06b6d4' : '#f59e0b',
+                }}
+              />
+              <IconHint title="Arus Kas" description="Tampilkan tabel transaksi harian & bulanan">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('table')}
+                  aria-label="Arus Kas"
+                  className={`relative z-10 flex h-7 w-9 items-center justify-center rounded-lg transition-colors ${
+                    viewMode === 'table' ? 'text-slate-950' : 'text-slate-400 hover:text-slate-100'
+                  }`}
+                >
+                  <ListOrdered size={14} />
+                </button>
+              </IconHint>
+              <IconHint title="Laporan Arsip" description="Tampilkan arsip ringkasan per kategori">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('archive')}
+                  aria-label="Laporan Arsip"
+                  className={`relative z-10 flex h-7 w-9 items-center justify-center rounded-lg transition-colors ${
+                    viewMode === 'archive' ? 'text-slate-950' : 'text-slate-400 hover:text-slate-100'
+                  }`}
+                >
+                  <Archive size={14} />
+                </button>
+              </IconHint>
+            </div>
+          )}
         </div>
-        <button
-          onClick={() => setShowModal(true)}
-          className="bg-indigo-600 text-white px-4 py-1.5 rounded-xl text-[10px] font-black hover:bg-indigo-500 transition-all active:scale-95 shadow-lg shadow-indigo-500/10"
-        >
-          + CATAT
-        </button>
+        <IconHint title="Catat Transaksi" description="Tambah pemasukan, pengeluaran, atau transfer baru" align="right">
+          <button
+            onClick={() => setShowModal(true)}
+            className="bg-indigo-600 text-white px-4 py-1.5 rounded-xl text-[10px] font-black hover:bg-indigo-500 transition-all active:scale-95 shadow-lg shadow-indigo-500/10"
+          >
+            + CATAT
+          </button>
+        </IconHint>
       </div>
 
       <div className="flex flex-col bg-slate-900/50">
@@ -179,25 +254,59 @@ const TransactionTable = ({
                                   <div key={t.id} className="grid grid-cols-1 md:grid-cols-12 px-4 py-3 md:py-2.5 hover:bg-white/[0.01] transition-all group gap-2 md:gap-0 items-center">
                                     
                                     {/* Nama Transaksi & Kategori */}
-                                    <div className="md:col-span-5 flex flex-col min-w-0">
-                                      <div className="flex justify-between items-center md:block">
-                                        <span className="font-semibold text-slate-200 text-xs truncate block pr-2">
-                                          {t.keterangan}
-                                        </span>
-                                        <div className="flex md:hidden gap-3 shrink-0">
-                                          <button onClick={() => handleEdit(t)} className="text-amber-500/70 p-1"><Pencil size={14} /></button>
-                                          <button onClick={() => handleDelete(t.id)} className="text-rose-500/70 p-1"><Trash2 size={14} /></button>
-                                        </div>
-                                      </div>
-                                      <div className="flex items-center gap-1.5 mt-0.5">
-                                        <span className="text-[8px] text-indigo-400/80 font-bold uppercase tracking-widest bg-indigo-500/5 px-1.5 py-[1px] rounded border border-indigo-500/10">
-                                          {t.kategori}
-                                        </span>
-                                        {t.sub_kategori && (
-                                          <span className="text-[8px] text-slate-500 font-medium italic truncate">
-                                            {t.sub_kategori}
+                                    <div className="md:col-span-5 flex items-center gap-2.5 min-w-0">
+                                      {t.foto_url && (
+                                        <IconHint title="Lihat Foto Nota" description="Klik untuk membuka gambar ukuran penuh" align="left">
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setPreviewImage({
+                                                url: t.foto_url,
+                                                title: t.keterangan,
+                                                timeLabel: formatWitaAndGmt(t.created_at),
+                                              })
+                                            }
+                                            className="h-8 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-700 bg-slate-950 hover:border-cyan-400 transition-colors"
+                                          >
+                                            <img
+                                              src={t.foto_url}
+                                              alt={t.keterangan}
+                                              className="h-full w-full object-cover"
+                                              loading="lazy"
+                                            />
+                                          </button>
+                                        </IconHint>
+                                      )}
+
+                                      <div className="flex flex-col min-w-0 flex-1">
+                                        <div className="flex justify-between items-center md:block">
+                                          <span className="font-semibold text-slate-200 text-xs truncate block pr-2">
+                                            {t.keterangan}
                                           </span>
-                                        )}
+                                          <div className="flex md:hidden gap-3 shrink-0">
+                                            <IconHint title="Edit Catatan" description="Ubah rincian transaksi ini" align="right">
+                                              <button onClick={() => handleEdit(t)} className="text-amber-500/70 p-1"><Pencil size={14} /></button>
+                                            </IconHint>
+                                            <IconHint title="Hapus Catatan" description="Hapus transaksi & kembalikan saldo" align="right">
+                                              <button onClick={() => handleDelete(t.id)} className="text-rose-500/70 p-1"><Trash2 size={14} /></button>
+                                            </IconHint>
+                                          </div>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                          <span className="text-[8px] text-indigo-400/80 font-bold uppercase tracking-widest bg-indigo-500/5 px-1.5 py-[1px] rounded border border-indigo-500/10">
+                                            {t.kategori}
+                                          </span>
+                                          {t.sub_kategori && (
+                                            <span className="text-[10px] text-slate-400 font-medium italic truncate">
+                                              {t.sub_kategori}
+                                            </span>
+                                          )}
+                                          {formatWitaAndGmt(t.created_at) && (
+                                            <span className="font-mono text-[10px] text-slate-400">
+                                              {formatWitaAndGmt(t.created_at)}
+                                            </span>
+                                          )}
+                                        </div>
                                       </div>
                                     </div>
 
@@ -228,12 +337,16 @@ const TransactionTable = ({
 
                                     {/* Aksi Desktop */}
                                     <div className="hidden md:col-span-2 md:flex items-center justify-end gap-1">
-                                      <button onClick={() => handleEdit(t)} className="p-1.5 rounded-lg text-slate-500 hover:text-amber-500 transition-all opacity-0 group-hover:opacity-100">
-                                        <Pencil size={12} />
-                                      </button>
-                                      <button onClick={() => handleDelete(t.id)} className="p-1.5 rounded-lg text-slate-500 hover:text-rose-500 transition-all opacity-0 group-hover:opacity-100">
-                                        <Trash2 size={12} />
-                                      </button>
+                                      <IconHint title="Edit Catatan" description="Ubah rincian transaksi ini" align="right">
+                                        <button onClick={() => handleEdit(t)} className="p-1.5 rounded-lg text-slate-400 hover:text-amber-400 transition-all opacity-80 group-hover:opacity-100">
+                                          <Pencil size={13} />
+                                        </button>
+                                      </IconHint>
+                                      <IconHint title="Hapus Catatan" description="Hapus transaksi & kembalikan saldo" align="right">
+                                        <button onClick={() => handleDelete(t.id)} className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 transition-all opacity-80 group-hover:opacity-100">
+                                          <Trash2 size={13} />
+                                        </button>
+                                      </IconHint>
                                     </div>
                                   </div>
                                 );
@@ -259,16 +372,55 @@ const TransactionTable = ({
         {/* --- TOMBOL SHOW MORE --- */}
         {olderTransactions.length > 0 && (
           <div className="py-4 flex justify-center border-t border-white/5 bg-white/[0.01]">
-            <button 
-              onClick={() => setShowAll(!showAll)}
-              className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-widest text-slate-500 hover:text-indigo-400 transition-all"
+            <IconHint
+              title={showAll ? 'Ringkas ke Hari Ini' : 'Tampilkan Semua Riwayat'}
+              description="Buka atau tutup daftar transaksi hari-hari sebelumnya"
+              position="top"
             >
-              {showAll ? 'Sembunyikan' : `Riwayat Lain (${olderTransactions.length})`}
-              <ChevronDown size={12} className={`${showAll ? 'rotate-180' : ''}`} />
-            </button>
+              <button 
+                onClick={() => setShowAll(!showAll)}
+                className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-widest text-slate-500 hover:text-indigo-400 transition-all"
+              >
+                {showAll ? 'Sembunyikan' : `Riwayat Lain (${olderTransactions.length})`}
+                <ChevronDown size={12} className={`${showAll ? 'rotate-180' : ''}`} />
+              </button>
+            </IconHint>
           </div>
         )}
       </div>
+
+      {/* LIGHTBOX PREVIEW FOTO NOTA UKURAN PENUH */}
+      {previewImage && (
+        <div
+          onClick={() => setPreviewImage(null)}
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/90 p-4 backdrop-blur-md"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-4xl w-full flex flex-col items-center gap-3"
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewImage(null)}
+              aria-label="Tutup foto"
+              className="self-end flex h-10 w-10 items-center justify-center rounded-full bg-slate-900 border border-slate-700 text-slate-200 hover:border-cyan-400"
+            >
+              <X size={18} />
+            </button>
+            <img
+              src={previewImage.url}
+              alt={previewImage.title}
+              className="max-h-[80vh] w-auto max-w-full rounded-2xl border border-slate-700 object-contain shadow-2xl"
+            />
+            <div className="text-center">
+              <p className="font-display text-sm font-bold text-slate-100">{previewImage.title}</p>
+              {previewImage.timeLabel && (
+                <p className="font-mono text-xs text-slate-400 mt-0.5">{previewImage.timeLabel}</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../lib/supabase';
-import { useNavigate } from 'react-router-dom';
 
 // Import Komponen
 import FinanceHero from '../components/finance/FinanceHero';
@@ -9,10 +8,14 @@ import TransactionTable from '../components/finance/TransactionTable';
 import TransactionModal from '../components/finance/TransactionModal';
 import TransactionArchive from '../components/finance/TransactionArchive';
 import RealityFinance from '../components/finance/RealityFinance';
-import { ArrowLeft } from 'lucide-react';
+import FinanceCashflowChart from '../components/finance/FinanceCashflowChart';
+import Navbar from '../components/Navbar';
+import { deleteFromCloudinaryByUrl } from '../lib/cloudinary';
+
+const getTodayWitaDate = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
 
 const Finance = () => {
-  const navigate = useNavigate();
 
   // --- [1] STATE ---
   const [transactions, setTransactions] = useState([]);
@@ -21,10 +24,11 @@ const Finance = () => {
   const [showModal, setShowModal] = useState(false);
   const [showFinanceDetail, setShowFinanceDetail] = useState(false);
   const [showWalletList, setShowWalletList] = useState(false);
+  const [showBalances, setShowBalances] = useState(false);
   const [viewMode, setViewMode] = useState('table'); // 'table' atau 'archive'
 
   const [formData, setFormData] = useState({
-    tanggal: new Date().toISOString().split('T')[0],
+    tanggal: getTodayWitaDate(),
     keterangan: '',
     jumlah: '',
     harga_beli: 0,
@@ -33,7 +37,8 @@ const Finance = () => {
     kategori: 'pemasukan penjualan',
     sub_kategori: '',
     dari_wallet_id: '',
-    ke_wallet_id: ''
+    ke_wallet_id: '',
+    foto_url: ''
   });
 
   // --- [2] TOUCH SWIPE LOGIC ---
@@ -144,17 +149,29 @@ const Finance = () => {
       jumlah: Number(formData.jumlah || 0),
       harga_beli: Number(formData.harga_beli || 0),
       fee_transfer: Number(formData.fee_transfer || 0),
-      tanggal: formData.tanggal
+      tanggal: formData.tanggal,
+      foto_url: formData.foto_url || null
     };
 
     try {
-      if (formData.id) {
-        const { error } = await supabase.from('finances').update(payload).eq('id', formData.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from('finances').insert([payload]);
-        if (error) throw error;
+      const saveRecord = async (dataPayload) => {
+        if (formData.id) {
+          return supabase.from('finances').update(dataPayload).eq('id', formData.id);
+        }
+        return supabase.from('finances').insert([dataPayload]);
+      };
+
+      const { error } = await saveRecord(payload);
+      if (error) {
+        if (/foto_url/i.test(error.message || '')) {
+          alert(
+            'Kolom "foto_url" belum ada di tabel finances Supabase. Jalankan SQL ini di Supabase SQL Editor:\n\nALTER TABLE public.finances ADD COLUMN IF NOT EXISTS foto_url text;'
+          );
+          return;
+        }
+        throw error;
       }
+
       setShowModal(false);
       resetForm();
       fetchData();
@@ -163,11 +180,61 @@ const Finance = () => {
     }
   };
 
+  const handleSaveBatch = async (itemsArray = []) => {
+    if (!Array.isArray(itemsArray) || itemsArray.length === 0) return;
+    const payloads = itemsArray.map((item) => ({
+      keterangan: item.keterangan,
+      tipe_transaksi: item.tipe_transaksi,
+      kategori: item.kategori,
+      sub_kategori: item.sub_kategori || null,
+      dari_wallet_id: item.dari_wallet_id || null,
+      ke_wallet_id: item.ke_wallet_id || null,
+      jumlah: Number(item.jumlah || 0),
+      harga_beli: Number(item.harga_beli || 0),
+      fee_transfer: Number(item.fee_transfer || 0),
+      tanggal: item.tanggal || getTodayWitaDate(),
+      foto_url: item.foto_url || null,
+    }));
+
+    try {
+      const { error } = await supabase.from('finances').insert(payloads);
+      if (error) {
+        if (/foto_url/i.test(error.message || '')) {
+          alert(
+            'Kolom "foto_url" belum ada di tabel finances Supabase. Jalankan SQL ini di Supabase SQL Editor:\n\nALTER TABLE public.finances ADD COLUMN IF NOT EXISTS foto_url text;'
+          );
+          return;
+        }
+        throw error;
+      }
+
+      setShowModal(false);
+      resetForm();
+      fetchData();
+    } catch (err) {
+      alert("Gagal menyimpan batch transaksi: " + err.message);
+    }
+  };
+
   const handleDelete = async (id) => {
-    if (window.confirm("Yakin ingin menghapus? Saldo akan dikembalikan otomatis.")) {
+    const targetTx = transactions.find((t) => t.id === id);
+    const confirmMsg = targetTx?.foto_url
+      ? "Yakin ingin menghapus catatan beserta foto nota di Cloudinary? Saldo akan dikembalikan otomatis."
+      : "Yakin ingin menghapus? Saldo akan dikembalikan otomatis.";
+
+    if (window.confirm(confirmMsg)) {
       try {
         const { error } = await supabase.from('finances').delete().eq('id', id);
         if (error) throw error;
+
+        if (targetTx?.foto_url) {
+          try {
+            await deleteFromCloudinaryByUrl(targetTx.foto_url);
+          } catch (cloudErr) {
+            console.warn('Gagal hapus foto di Cloudinary:', cloudErr.message);
+          }
+        }
+
         fetchData();
       } catch (err) {
         alert("Gagal menghapus: " + err.message);
@@ -179,7 +246,7 @@ const Finance = () => {
     setFormData({
       id: t.id, keterangan: t.keterangan, jumlah: t.jumlah, kategori: t.kategori, tipe_transaksi: t.tipe_transaksi,
       sub_kategori: t.sub_kategori || '', dari_wallet_id: t.dari_wallet_id || '', ke_wallet_id: t.ke_wallet_id || '',
-      harga_beli: t.harga_beli || 0, fee_transfer: t.fee_transfer || 0, tanggal: t.tanggal
+      harga_beli: t.harga_beli || 0, fee_transfer: t.fee_transfer || 0, tanggal: t.tanggal, foto_url: t.foto_url || ''
     });
     setShowModal(true);
   };
@@ -188,8 +255,74 @@ const Finance = () => {
     setFormData({
       id: null, keterangan: '', jumlah: '', harga_beli: 0, fee_transfer: 0,
       dari_wallet_id: '', ke_wallet_id: '', tipe_transaksi: 'toko', kategori: 'pemasukan penjualan',
-      sub_kategori: '', tanggal: new Date().toISOString().split('T')[0]
+      sub_kategori: '', tanggal: getTodayWitaDate(), foto_url: ''
     });
+  };
+
+  const handleAdjustWalletBalance = async (walletId, targetBalance) => {
+    try {
+      const targetWallet = wallets.find((w) => w.id === walletId);
+      const oldBalance = Number(targetWallet?.balance) || 0;
+      const oldInitial = Number(targetWallet?.initial_balance) || 0;
+      const desiredBalance = Number(targetBalance) || 0;
+
+      // Rumus penyesuaian saldo awal agar selaras dengan trigger sync_wallet_balance_v7:
+      // new_initial_balance = old_initial_balance + (target_balance - old_balance)
+      const delta = desiredBalance - oldBalance;
+      const newInitialBalance = oldInitial + delta;
+
+      const { error } = await supabase
+        .from('wallets')
+        .update({
+          initial_balance: newInitialBalance,
+          balance: desiredBalance,
+        })
+        .eq('id', walletId);
+
+      if (error) throw error;
+      setWallets((prev) =>
+        prev.map((w) =>
+          w.id === walletId
+            ? { ...w, initial_balance: newInitialBalance, balance: desiredBalance }
+            : w
+        )
+      );
+    } catch (err) {
+      alert('Gagal menyesuaikan saldo awal dompet: ' + err.message);
+    }
+  };
+
+  const handleSyncAllWalletBalances = async () => {
+    try {
+      const updates = wallets.map((w) => {
+        const netTx = transactions.reduce((acc, t) => {
+          const amt = Number(t.jumlah) || 0;
+          const fee = Number(t.fee_transfer) || 0;
+          let delta = 0;
+          if (String(t.ke_wallet_id) === String(w.id)) delta += amt;
+          if (String(t.dari_wallet_id) === String(w.id)) delta -= amt + fee;
+          return acc + delta;
+        }, 0);
+
+        const expectedBalance = (Number(w.initial_balance) || 0) + netTx;
+        return { id: w.id, balance: expectedBalance };
+      });
+
+      await Promise.all(
+        updates.map((u) =>
+          supabase.from('wallets').update({ balance: u.balance }).eq('id', u.id)
+        )
+      );
+
+      setWallets((prev) =>
+        prev.map((w) => {
+          const found = updates.find((u) => u.id === w.id);
+          return found ? { ...w, balance: found.balance } : w;
+        })
+      );
+    } catch (err) {
+      alert('Gagal menyinkronkan saldo dompet: ' + err.message);
+    }
   };
 
   if (loading && transactions.length === 0) {
@@ -201,108 +334,107 @@ const Finance = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white p-4 md:p-8 pb-24">
-      {/* Header App */}
-      <div className="flex items-center gap-4 mb-8">
-        <button onClick={() => navigate('/')} className="p-2 bg-white/5 rounded-full hover:bg-white/10 text-slate-400">
-          <ArrowLeft size={20} />
-        </button>
-        <h1 className="text-xl font-bold italic tracking-tighter">Finance Hub</h1>
-      </div>
+    <div className="min-h-screen bg-slate-950 text-slate-100 overflow-x-hidden">
+      <Navbar />
 
-      <FinanceHero
-        totalKekayaan={stats.totalKekayaan}
-        totalProfitAll={stats.totalProfitAll}
-        profitToko={stats.profitToko}
-        profitLain={stats.profitLain}
-        totalKeluarAll={stats.totalKeluarAll}
-        keluarToko={stats.keluarToko}
-        keluarPribadi={stats.keluarPribadi}
-        omsetToko={stats.omsetToko}
-        showFinanceDetail={showFinanceDetail}
-        setShowFinanceDetail={setShowFinanceDetail}
-      />
-
-      <WalletList
-        wallets={wallets}
-        showWalletList={showWalletList}
-        setShowWalletList={setShowWalletList}
-      />
-
-      {/* --- SLIDING NAVIGATION BAR --- */}
-      <div className="relative flex p-1 bg-slate-900/50 border border-white/5 rounded-2xl mb-6 overflow-hidden max-w-md mx-auto w-full">
-        <div
-          className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-xl transition-all duration-500 cubic-bezier(0.4, 0, 0.2, 1) shadow-lg"
-          style={{
-            transform: `translateX(${viewMode === 'table' ? '0%' : '100%'})`,
-            backgroundColor: viewMode === 'table' ? '#4f46e5' : '#d97706'
-          }}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20">
+        <FinanceHero
+          totalKekayaan={stats.totalKekayaan}
+          totalProfitAll={stats.totalProfitAll}
+          profitToko={stats.profitToko}
+          profitLain={stats.profitLain}
+          totalKeluarAll={stats.totalKeluarAll}
+          keluarToko={stats.keluarToko}
+          keluarPribadi={stats.keluarPribadi}
+          omsetToko={stats.omsetToko}
+          showFinanceDetail={showFinanceDetail}
+          setShowFinanceDetail={setShowFinanceDetail}
+          showBalances={showBalances}
+          setShowBalances={setShowBalances}
         />
-        <button
-          onClick={() => setViewMode('table')}
-          className={`relative z-10 flex-1 py-2.5 font-black text-[10px] uppercase tracking-widest transition-colors duration-500 ${viewMode === 'table' ? 'text-white' : 'text-slate-500'}`}
-        >
-          Arus Kas
-        </button>
-        <button
-          onClick={() => setViewMode('archive')}
-          className={`relative z-10 flex-1 py-2.5 font-black text-[10px] uppercase tracking-widest transition-colors duration-500 ${viewMode === 'archive' ? 'text-white' : 'text-slate-500'}`}
-        >
-          Laporan Arsip
-        </button>
-      </div>
 
-      {/* --- SLIDING CONTENT WINDOW WITH TOUCH HANDLER --- */}
-      <div
-        className="relative overflow-hidden w-full touch-pan-y"
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-        onTouchEnd={onTouchEnd}
-      >
-        <div
-          className="flex transition-transform duration-500 ease-in-out"
-          style={{ transform: `translateX(${viewMode === 'table' ? '0%' : '-100%'})` }}
-        >
-          {/* HALAMAN 1: ARUS KAS */}
-          <div className="w-full shrink-0 px-1">
-            <TransactionTable
-              transactions={transactions}
+        {/* DESKTOP ASYMMETRIC BENTO WORKSPACE (8 COL MAIN + 4 COL STICKY ANALYTICS) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* KOLOM KIRI (8 KOLOM): DOMPET + ARUS KAS / ARSIP */}
+          <div className="lg:col-span-8 min-w-0">
+            <WalletList
               wallets={wallets}
-              setShowModal={setShowModal}
-              handleEdit={handleEdit}
-              handleDelete={handleDelete}
+              showWalletList={showWalletList}
+              setShowWalletList={setShowWalletList}
+              onAdjustBalance={handleAdjustWalletBalance}
+              onSyncBalances={handleSyncAllWalletBalances}
+              showBalances={showBalances}
+              setShowBalances={setShowBalances}
             />
+
+            {/* --- SLIDING CONTENT WINDOW WITH TOUCH HANDLER --- */}
+            <div
+              className="relative overflow-hidden w-full touch-pan-y"
+              onTouchStart={onTouchStart}
+              onTouchMove={onTouchMove}
+              onTouchEnd={onTouchEnd}
+            >
+              <div
+                className="flex transition-transform duration-500 ease-in-out"
+                style={{ transform: `translateX(${viewMode === 'table' ? '0%' : '-100%'})` }}
+              >
+                {/* HALAMAN 1: ARUS KAS */}
+                <div className="w-full shrink-0 px-0.5">
+                  <TransactionTable
+                    transactions={transactions}
+                    wallets={wallets}
+                    setShowModal={setShowModal}
+                    handleEdit={handleEdit}
+                    handleDelete={handleDelete}
+                    viewMode={viewMode}
+                    setViewMode={setViewMode}
+                  />
+                </div>
+
+                {/* HALAMAN 2: ARSIP */}
+                <div className="w-full shrink-0 px-0.5">
+                  <TransactionArchive
+                    transactions={transactions}
+                    wallets={wallets}
+                    handleEdit={handleEdit}
+                    handleDelete={handleDelete}
+                    viewMode={viewMode}
+                    setViewMode={setViewMode}
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* HALAMAN 2: ARSIP */}
-          <div className="w-full shrink-0 px-1">
-            <TransactionArchive
+          {/* KOLOM KANAN (4 KOLOM STICKY): GRAFIK DATA NYATA + REALITY FINANCE */}
+          <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
+            <FinanceCashflowChart
               transactions={transactions}
               wallets={wallets}
-              handleEdit={handleEdit}
-              handleDelete={handleDelete}
+              showBalances={showBalances}
+            />
+
+            <RealityFinance
+              stats={stats}
+              transactions={transactions}
+              wallets={wallets}
             />
           </div>
         </div>
+
+        <TransactionModal
+          showModal={showModal}
+          setShowModal={(val) => {
+            setShowModal(val);
+            if (!val) resetForm();
+          }}
+          formData={formData}
+          setFormData={setFormData}
+          handleSave={handleSave}
+          handleSaveBatch={handleSaveBatch}
+          wallets={wallets}
+        />
       </div>
-
-      <RealityFinance
-        stats={stats}
-        transactions={transactions}
-        wallets={wallets}
-      />
-
-      <TransactionModal
-        showModal={showModal}
-        setShowModal={(val) => {
-          setShowModal(val);
-          if (!val) resetForm();
-        }}
-        formData={formData}
-        setFormData={setFormData}
-        handleSave={handleSave}
-        wallets={wallets}
-      />
     </div>
   );
 };

@@ -4,6 +4,258 @@
 const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || '';
 
 /**
+ * Mengumpulkan seluruh token Gemini dari .env (mendukung banyak token gratis untuk rotasi):
+ * - VITE_GEMINI_API_KEYS (dipisah koma)
+ * - VITE_GEMINI_API_KEY, VITE_GEMINI_API_KEY_2 .. VITE_GEMINI_API_KEY_10
+ */
+export const getGeminiApiKeys = () => {
+  const keys = [];
+  const multi = import.meta.env.VITE_GEMINI_API_KEYS || '';
+  if (multi) {
+    multi
+      .split(',')
+      .map((k) => k.trim())
+      .filter(Boolean)
+      .forEach((k) => keys.push(k));
+  }
+
+  const numbered = [
+    GEMINI_API_KEY,
+    import.meta.env.VITE_GEMINI_API_KEY_1,
+    import.meta.env.VITE_GEMINI_API_KEY_2,
+    import.meta.env.VITE_GEMINI_API_KEY_3,
+    import.meta.env.VITE_GEMINI_API_KEY_4,
+    import.meta.env.VITE_GEMINI_API_KEY_5,
+    import.meta.env.VITE_GEMINI_API_KEY_6,
+    import.meta.env.VITE_GEMINI_API_KEY_7,
+    import.meta.env.VITE_GEMINI_API_KEY_8,
+    import.meta.env.VITE_GEMINI_API_KEY_9,
+    import.meta.env.VITE_GEMINI_API_KEY_10,
+  ];
+
+  numbered
+    .map((k) => (k || '').trim())
+    .filter(Boolean)
+    .forEach((k) => {
+      if (!keys.includes(k)) keys.push(k);
+    });
+
+  return keys;
+};
+
+let currentKeyCursor = 0;
+
+const callGeminiWithRotation = async (
+  promptText,
+  timeoutMs = 35000,
+  imageData = null,
+  options = {}
+) => {
+  const { onProgress, allowPaidFallback = false, usePaidOnly = false } = options;
+  const emit = (payload) => {
+    if (typeof onProgress === 'function') {
+      onProgress({ time: new Date().toLocaleTimeString('id-ID'), ...payload });
+    }
+  };
+
+  const apiKeys = getGeminiApiKeys();
+  const models = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-3.5-flash',
+    'gemini-flash-latest',
+  ];
+  const parts = [{ text: promptText }];
+  if (imageData?.base64) {
+    parts.push({
+      inline_data: {
+        mime_type: imageData.mimeType || 'image/jpeg',
+        data: imageData.base64,
+      },
+    });
+  }
+  const requestBody = {
+    contents: [{ parts }],
+  };
+
+  let lastError = null;
+
+  if (!usePaidOnly) {
+    for (let offset = 0; offset < apiKeys.length; offset += 1) {
+      const keyIdx = (currentKeyCursor + offset) % apiKeys.length;
+      const apiKey = apiKeys[keyIdx];
+      const accountNumber = keyIdx + 1;
+      const accountLabel = `Akun #${accountNumber} (${apiKeys.length} akun gratis)`;
+
+      if (offset > 0) {
+        emit({
+          status: 'switching',
+          accountNumber,
+          model: '-',
+          message: `Beralih ke ${accountLabel}...`,
+        });
+      }
+
+      for (const model of models) {
+        try {
+          emit({
+            status: 'trying',
+            accountNumber,
+            model,
+            message: `Mencoba ${accountLabel} • Model: ${model}`,
+          });
+
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+          const response = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(requestBody),
+              signal: controller.signal,
+            }
+          );
+          clearTimeout(timeoutId);
+
+          const data = await response.json();
+          if (data.error) {
+            const errMsg = data.error.message || `HTTP ${response.status}`;
+            lastError = new Error(errMsg);
+            emit({
+              status: 'failed',
+              accountNumber,
+              model,
+              message: `Gagal di ${accountLabel} (${model}): ${errMsg}`,
+            });
+
+            if (
+              response.status === 429 ||
+              response.status === 403 ||
+              /quota|rate|limit|key/i.test(errMsg)
+            ) {
+              break;
+            }
+            continue;
+          }
+
+          const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!textResponse) {
+            lastError = new Error('Respon Gemini kosong.');
+            emit({
+              status: 'failed',
+              accountNumber,
+              model,
+              message: `Respon kosong di ${accountLabel} (${model}).`,
+            });
+            continue;
+          }
+
+          currentKeyCursor = (keyIdx + 1) % apiKeys.length;
+          emit({
+            status: 'success',
+            accountNumber,
+            model,
+            message: `Berhasil menggunakan ${accountLabel} (${model}).`,
+          });
+          return { text: textResponse, provider: `Akun #${accountNumber} • ${model}` };
+        } catch (err) {
+          lastError = err;
+          emit({
+            status: 'failed',
+            accountNumber,
+            model,
+            message: `Error di ${accountLabel} (${model}): ${err.message}`,
+          });
+        }
+      }
+    }
+
+    if (!allowPaidFallback) {
+      const exhaustErr = new Error(
+        `Semua ${apiKeys.length} akun gratis Gemini gagal atau mencapai batas kuota.`
+      );
+      exhaustErr.code = 'ALL_FREE_FAILED';
+      exhaustErr.cause = lastError;
+      throw exhaustErr;
+    }
+  }
+
+  // OPSI TERAKHIR (Berbayar): Hanya dijalankan jika diizinkan eksplisit oleh user
+  const relayKey = (import.meta.env.VITE_RELAYROUTER_API_KEY || '').trim();
+  const relayBase = (import.meta.env.VITE_RELAYROUTER_BASE_URL || 'https://api.relayrouter.ai').replace(/\/+$/, '');
+  const relayModel = (import.meta.env.VITE_RELAYROUTER_MODEL || 'claude-opus-4-7').trim();
+
+  if (relayKey) {
+    try {
+      emit({
+        status: 'trying',
+        accountNumber: 'Berbayar',
+        model: relayModel,
+        message: `Menggunakan akun berbayar RelayRouter • Model: ${relayModel}`,
+      });
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      const relayContent = [];
+      if (imageData?.base64) {
+        relayContent.push({
+          type: 'image',
+          source: {
+            type: 'base64',
+            media_type: imageData.mimeType || 'image/jpeg',
+            data: imageData.base64,
+          },
+        });
+      }
+      relayContent.push({ type: 'text', text: promptText });
+
+      const response = await fetch(`${relayBase}/v1/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': relayKey,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+          model: relayModel,
+          max_tokens: 1024,
+          messages: [{ role: 'user', content: relayContent }],
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      const data = await response.json();
+      const text = data?.content?.[0]?.text;
+      if (text) {
+        emit({
+          status: 'success',
+          accountNumber: 'Berbayar',
+          model: relayModel,
+          message: `Berhasil menggunakan RelayRouter (${relayModel}).`,
+        });
+        return { text, provider: `RelayRouter (Berbayar) • ${relayModel}` };
+      }
+      if (data?.error?.message) {
+        lastError = new Error(data.error.message);
+      }
+    } catch (err) {
+      lastError = err;
+      emit({
+        status: 'failed',
+        accountNumber: 'Berbayar',
+        model: relayModel,
+        message: `Gagal di RelayRouter (${relayModel}): ${err.message}`,
+      });
+    }
+  }
+
+  throw lastError || new Error('Gagal menghubungi Gemini AI maupun RelayRouter.');
+};
+
+/**
  * Speech Recognition Wrapper (Web Speech API Native)
  * Mode Continuous (seperti Gboard / Google Keyboard):
  * - Tidak cepat menutup saat jeda bicara
@@ -419,5 +671,228 @@ KEMBALIKAN HANYA OBJEK JSON MURNI TANPA BACKTICK MARKDOWN:
 
   console.error('❌ [Gemini AI] Semua model gagal:', lastError);
   throw lastError || new Error('Gagal menghubungi Gemini AI.');
+};
+
+/**
+ * Parser Perintah Suara / Teks Catatan Keuangan dengan Gemini AI (Multi-Token Rotation)
+ * Mengembalikan objek transaksi siap pakai untuk TransactionModal
+ */
+const buildFinanceRulesPrompt = (todayStr, walletContext) => `
+Anda adalah Asisten Pembukuan Keuangan Cerdas untuk Firefly Laptop Store & Pribadi.
+Hari ini tanggal: ${todayStr} (format YYYY-MM-DD).
+
+Daftar Dompet yang tersedia:
+${walletContext || '- (Belum ada dompet)'}
+
+ATURAN SMART GROUPING (WAJIB DIIKUTI):
+- Jika terdapat beberapa item dengan KATEGORI / SUB-KATEGORI berbeda, KEJADIAN terpisah, atau DOMPET berbeda (contoh: "cukur 20.000 dan air mineral 5.000"), PISAHKAN menjadi beberapa objek di dalam array "items".
+- Jika seluruh item berasal dari 1 struk / 1 toko dengan KATEGORI dan DOMPET yang SAMA (contoh: Indomaret beli mi instan, roti, air mineral semuanya Makanan Pokok pakai Cash), GABUNGKAN menjadi 1 objek transaksi dengan "keterangan" merangkum nama toko & item utama, dan "jumlah" adalah total akhirnya.
+- Jika dalam 1 struk tercampur barang TOKO dan belanja PRIBADI, kelompokkan menjadi 1 objek Toko dan 1 objek Pribadi.
+
+ATURAN PEMETAAN FIELD PER ITEM:
+1. "tanggal": format YYYY-MM-DD. ("hari ini" -> "${todayStr}", "kemarin" -> kurangi 1 hari, default "${todayStr}").
+2. "tipe_transaksi": "toko" atau "pribadi".
+3. "kategori":
+   - Jika "toko": "pemasukan penjualan" | "pemasukan jasa" | "pembelian aset" | "pengeluaran operasional".
+   - Jika "pribadi": "Pemasukan" | "Pengeluaran" | "transfer".
+4. "sub_kategori":
+   - Jika "pribadi" & "Pemasukan": pilih satu dari "Gaji Guru" | "Hibah" | "Lainnya".
+   - Jika "pribadi" & "Pengeluaran": pilih satu dari "Makanan Pokok" | "Cemilan" | "Tanggungan" | "Kebutuhan Sekunder" | "Tagihan".
+   - Selain itu "".
+5. "keterangan": deskripsi ringkas & jelas (nama produk/kegiatan, tanpa harga).
+6. "jumlah": angka integer rupiah (contoh "Rp5.000" -> 5000, "20rb" -> 20000).
+7. "harga_beli": angka integer modal jika penjualan (default 0).
+8. "fee_transfer": angka integer biaya admin jika ada (default 0).
+9. "dari_wallet_id" & "ke_wallet_id":
+   - Cocokkan nama dompet dari daftar di atas. Jika tidak disebut/tidak jelas, kosongkan "".
+   - Pengeluaran: isi "dari_wallet_id", kosongkan "ke_wallet_id".
+   - Pemasukan: isi "ke_wallet_id", kosongkan "dari_wallet_id".
+   - Transfer: isi keduanya.
+
+KEMBALIKAN HANYA OBJEK JSON MURNI TANPA BACKTICK MARKDOWN:
+{
+  "items": [
+    {
+      "tanggal": "${todayStr}",
+      "tipe_transaksi": "pribadi",
+      "kategori": "Pengeluaran",
+      "sub_kategori": "Kebutuhan Sekunder",
+      "keterangan": "Cukur rambut",
+      "jumlah": 20000,
+      "harga_beli": 0,
+      "fee_transfer": 0,
+      "dari_wallet_id": "",
+      "ke_wallet_id": ""
+    }
+  ]
+}
+`;
+
+const getTodayWitaDate = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+
+export const parseFinanceCommandWithGemini = async (
+  inputPrompt,
+  wallets = [],
+  options = {}
+) => {
+  if (!inputPrompt || !inputPrompt.trim()) {
+    throw new Error('Perintah atau ucapan catatan keuangan tidak boleh kosong.');
+  }
+
+  const todayStr = getTodayWitaDate();
+  const walletContext = (wallets || [])
+    .map((w) => `- id: "${w.id}", nama: "${w.name}"`)
+    .join('\n');
+
+  const prompt = `${buildFinanceRulesPrompt(todayStr, walletContext)}
+Perintah Pengguna:
+"${inputPrompt}"`;
+
+  const { text: textResponse, provider } = await callGeminiWithRotation(
+    prompt,
+    35000,
+    null,
+    options
+  );
+
+  let jsonStr = textResponse;
+  const jsonBlockMatch = textResponse.match(/```json\s*([\s\S]*?)\s*```/i);
+  if (jsonBlockMatch) {
+    jsonStr = jsonBlockMatch[1];
+  } else {
+    const objectMatch = textResponse.match(/\{[\s\S]*\}/);
+    if (objectMatch) jsonStr = objectMatch[0];
+  }
+
+  const parsed = JSON.parse(jsonStr.trim());
+  return normalizeFinanceAIList(parsed, inputPrompt.trim(), wallets, provider, todayStr);
+};
+
+const normalizeSingleFinanceItem = (parsed, fallbackDesc, wallets, todayStr) => {
+  const tipe = parsed.tipe_transaksi === 'toko' ? 'toko' : 'pribadi';
+  const kategori = parsed.kategori || (tipe === 'toko' ? 'pengeluaran operasional' : 'Pengeluaran');
+  const asetWallet = (wallets || []).find((w) => (w.name || '').toLowerCase().includes('aset'));
+
+  const result = {
+    tanggal: parsed.tanggal || todayStr,
+    tipe_transaksi: tipe,
+    kategori,
+    sub_kategori: parsed.sub_kategori || '',
+    keterangan: parsed.keterangan || fallbackDesc,
+    jumlah: Number(parsed.jumlah) || 0,
+    harga_beli: Number(parsed.harga_beli) || 0,
+    fee_transfer: Number(parsed.fee_transfer) || 0,
+    dari_wallet_id: parsed.dari_wallet_id || '',
+    ke_wallet_id:
+      kategori === 'pembelian aset' && asetWallet ? asetWallet.id : parsed.ke_wallet_id || '',
+  };
+
+  const isIncome = kategori.toLowerCase().includes('pemasukan') || kategori === 'Pemasukan';
+  const isExpense =
+    kategori.toLowerCase().includes('pengeluaran') ||
+    kategori === 'Pengeluaran' ||
+    kategori === 'pembelian aset';
+  const isTransfer = kategori === 'transfer';
+
+  const missingFields = [];
+  if (!result.jumlah || result.jumlah <= 0) {
+    missingFields.push({
+      field: 'jumlah',
+      question: 'Berapa nominal uangnya?',
+      type: 'number',
+    });
+  }
+  if ((isExpense || isTransfer) && !result.dari_wallet_id) {
+    missingFields.push({
+      field: 'dari_wallet_id',
+      question: 'Uangnya keluar dari dompet mana?',
+      type: 'wallet',
+    });
+  }
+  if ((isIncome || isTransfer) && !result.ke_wallet_id) {
+    missingFields.push({
+      field: 'ke_wallet_id',
+      question: 'Uangnya masuk / disimpan di dompet mana?',
+      type: 'wallet',
+    });
+  }
+  if (tipe === 'pribadi' && !isTransfer && !result.sub_kategori) {
+    missingFields.push({
+      field: 'sub_kategori',
+      question:
+        kategori === 'Pemasukan'
+          ? 'Masuk sub-jenis pemasukan pribadi apa?'
+          : 'Masuk sub-jenis pengeluaran pribadi apa?',
+      type: 'sub_kategori',
+    });
+  }
+
+  return {
+    ...result,
+    missingFields,
+  };
+};
+
+const normalizeFinanceAIList = (parsed, fallbackDesc, wallets, provider, todayStr) => {
+  const rawList = Array.isArray(parsed?.items)
+    ? parsed.items
+    : Array.isArray(parsed)
+    ? parsed
+    : [parsed || {}];
+
+  const items = rawList.map((entry) =>
+    normalizeSingleFinanceItem(entry, fallbackDesc, wallets, todayStr)
+  );
+
+  return {
+    items,
+    provider,
+    ...(items[0] || {}),
+  };
+};
+
+/**
+ * Scan Foto Nota / Struk Belanja menggunakan Vision AI (setelah dikompres Cloudinary)
+ */
+export const parseFinanceReceiptWithGemini = async (
+  base64Image,
+  mimeType = 'image/jpeg',
+  wallets = [],
+  options = {}
+) => {
+  if (!base64Image) {
+    throw new Error('Gambar nota tidak boleh kosong.');
+  }
+
+  const todayStr = getTodayWitaDate();
+  const walletContext = (wallets || [])
+    .map((w) => `- id: "${w.id}", nama: "${w.name}"`)
+    .join('\n');
+
+  const prompt = `${buildFinanceRulesPrompt(todayStr, walletContext)}
+Tugas Tambahan: Baca foto nota / struk belanja / bukti transfer terlampir, terapkan ATURAN SMART GROUPING di atas, dan kembalikan JSON murni.`;
+
+  const { text: textResponse, provider } = await callGeminiWithRotation(
+    prompt,
+    45000,
+    {
+      base64: base64Image,
+      mimeType,
+    },
+    options
+  );
+
+  let jsonStr = textResponse;
+  const jsonBlockMatch = textResponse.match(/```json\s*([\s\S]*?)\s*```/i);
+  if (jsonBlockMatch) {
+    jsonStr = jsonBlockMatch[1];
+  } else {
+    const objectMatch = textResponse.match(/\{[\s\S]*\}/);
+    if (objectMatch) jsonStr = objectMatch[0];
+  }
+
+  const parsed = JSON.parse(jsonStr.trim());
+  return normalizeFinanceAIList(parsed, 'Transaksi dari foto nota', wallets, provider, todayStr);
 };
 

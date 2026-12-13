@@ -9,6 +9,7 @@ export default {
       fontFamily: {
         'display': ['Space Grotesk', 'sans-serif'],
         'sans': ['Inter', 'sans-serif'],
+        'mono': ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       animation: {
         'fade-in-up': 'fadeInUp 0.6s ease-out forwards',

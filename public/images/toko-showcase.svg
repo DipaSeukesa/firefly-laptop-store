@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <radialGradient id="tokoGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.32" />
+      <stop offset="55%" stop-color="#10B981" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#020617" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="screenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#020617" />
+    </linearGradient>
+    <linearGradient id="waveCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06B6D4" />
+      <stop offset="50%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+    <filter id="glowSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="640" height="360" rx="24" fill="#020617" />
+  <circle cx="320" cy="170" r="210" fill="url(#tokoGlow)">
+    <animate attributeName="r" values="195;225;195" dur="5.5s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- Subtle Grid -->
+  <g stroke="#1E293B" stroke-width="1" opacity="0.5">
+    <line x1="0" y1="90" x2="640" y2="90" />
+    <line x1="0" y1="180" x2="640" y2="180" />
+    <line x1="0" y1="270" x2="640" y2="270" />
+    <line x1="160" y1="0" x2="160" y2="360" />
+    <line x1="320" y1="0" x2="320" y2="360" />
+    <line x1="480" y1="0" x2="480" y2="360" />
+  </g>
+
+  <!-- Laptop Lid & Screen -->
+  <g transform="translate(150 56)">
+    <rect x="0" y="0" width="340" height="204" rx="14" fill="#1E293B" stroke="#334155" stroke-width="2" />
+    <rect x="10" y="10" width="320" height="184" rx="8" fill="url(#screenGrad)" />
+
+    <!-- Animated Waveform on Laptop Display -->
+    <path d="M 24 128 C 72 86, 118 158, 170 106 C 222 54, 266 138, 316 86" stroke="url(#waveCyan)" stroke-width="3.5" stroke-linecap="round" fill="none" filter="url(#glowSoft)" />
+    <path d="M 24 140 C 82 110, 128 168, 180 120 C 232 74, 274 148, 316 106" stroke="#06B6D4" stroke-opacity="0.4" stroke-width="2" stroke-linecap="round" fill="none" stroke-dasharray="10 10">
+      <animate attributeName="stroke-dashoffset" from="40" to="0" dur="3s" repeatCount="indefinite" />
+    </path>
+
+    <!-- Travelling Signal Dot -->
+    <circle r="5" fill="#FDE68A" filter="url(#glowSoft)">
+      <animateMotion path="M 24 128 C 72 86, 118 158, 170 106 C 222 54, 266 138, 316 86" dur="4.2s" repeatCount="indefinite" />
+    </circle>
+
+    <!-- Camera Dot -->
+    <circle cx="170" cy="5" r="2" fill="#06B6D4" />
+  </g>
+
+  <!-- Laptop Base / Keyboard Deck -->
+  <g transform="translate(116 262)">
+    <path d="M 34 0 L 374 0 L 404 26 C 408 30 405 36 398 36 L 10 36 C 3 36 0 30 4 26 Z" fill="#1E293B" stroke="#475569" stroke-width="1.5" />
+    <rect x="164" y="24" width="80" height="5" rx="2.5" fill="#06B6D4" fill-opacity="0.55" />
+  </g>
+
+  <!-- Floating QC Orbit Ring (Top Right) -->
+  <g transform="translate(534 92)">
+    <circle r="32" stroke="#1E293B" stroke-width="4" />
+    <circle r="32" stroke="#10B981" stroke-width="4" stroke-dasharray="135 201" stroke-linecap="round">
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="9s" repeatCount="indefinite" />
+    </circle>
+    <circle r="10" fill="#10B981" fill-opacity="0.25" stroke="#10B981" stroke-width="1.5" />
+    <circle r="4" fill="#34D399">
+      <animate attributeName="r" values="3;5.5;3" dur="2s" repeatCount="indefinite" />
+    </circle>
+  </g>
+
+  <!-- Floating Firefly Sparks -->
+  <circle cx="96" cy="110" r="3.5" fill="#FBBF24" filter="url(#glowSoft)">
+    <animateMotion path="M 0,0 C 18,-14 32,12 8,24 C -14,12 -10,-10 0,0" dur="6s" repeatCount="indefinite" />
+    <animate attributeName="opacity" values="0.35;1;0.35" dur="3s" repeatCount="indefinite" />
+  </circle>
+  <circle cx="540" cy="245" r="3" fill="#38BDF8" filter="url(#glowSoft)">
+    <animateMotion path="M 0,0 C -16,-14 -28,16 -6,22 C 14,12 12,-8 0,0" dur="7s" repeatCount="indefinite" />
+    <animate attributeName="opacity" values="0.3;0.95;0.3" dur="2.8s" repeatCount="indefinite" />
+  </circle>
+</svg>

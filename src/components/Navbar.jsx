@@ -5,17 +5,17 @@ import {
   LayoutDashboard,
   ChevronDown,
   Wallet,
-  CheckSquare,
-  Laptop,    // <--- PASTIKAN INI ADA
+  Laptop,
   Package,
-  Activity,
-  Target,
-  Cpu,
   LogOut,
-  Layers
+  Store,
+  Sparkles,
+  UserCircle,
+  FolderKanban
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import ThemeSwitcher from './ThemeSwitcher';
 
 const Navbar = ({ logo }) => {
 
@@ -25,6 +25,24 @@ const Navbar = ({ logo }) => {
   const [isOpen, setIsOpen] = useState(false); // Untuk Dropdown
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const pageMetaMap = {
+    '/': { title: 'Home', subtitle: 'COMMAND HUB', bar: 'from-cyan-400 to-emerald-400' },
+    '/toko': { title: 'Toko', subtitle: 'KATALOG LAPTOP', bar: 'from-cyan-400 to-blue-400' },
+    '/lapak': { title: 'Toko', subtitle: 'KATALOG LAPTOP', bar: 'from-cyan-400 to-blue-400' },
+    '/finance': { title: 'Finance', subtitle: 'ARUS KAS & DOMPET', bar: 'from-emerald-400 to-cyan-400' },
+    '/assets': { title: 'Gudang Aset', subtitle: 'REALITY LAB 6-ZONA', bar: 'from-cyan-400 to-amber-400' },
+    '/projects': { title: 'Projects', subtitle: 'ALAT & EKSEKUSI', bar: 'from-amber-400 to-cyan-400' },
+    '/landing': { title: 'Profile', subtitle: 'STANDAR UJI LAB', bar: 'from-emerald-400 to-cyan-400' },
+    '/admin/dashboard': { title: 'Stok Laptop', subtitle: 'MANAJEMEN ETALASE', bar: 'from-blue-400 to-cyan-400' },
+    '/admin/login': { title: 'Admin', subtitle: 'PORTAL AKSES', bar: 'from-slate-400 to-cyan-400' },
+  };
+  const currentPage = pageMetaMap[location.pathname] || {
+    title: 'Firefly',
+    subtitle: 'SYSTEM',
+    bar: 'from-cyan-400 to-emerald-400',
+  };
 
   // Gunakan pengecekan agar jika variabel belum siap, aplikasi tidak crash
   const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'loading...';
@@ -80,53 +98,82 @@ const Navbar = ({ logo }) => {
       ${show ? 'translate-y-0' : '-translate-y-full'} 
       bg-slate-900/60 backdrop-blur-xl border-b border-white/10`}>
 
-      <div className="max-w-7xl mx-auto px-6 py-4">
-        <div className="flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
+        <div className="relative flex items-center justify-between gap-2">
 
           {/* 1. Bagian Kiri: Logo & Slogan */}
-          <Link to="/" className="flex items-center gap-3 hover:opacity-80 transition-opacity group">
+          <Link to="/" className="flex items-center gap-3 hover:opacity-85 transition-opacity group shrink-0">
             {logo ? (
-              <img src={logo} alt="Logo" className="h-10 w-auto object-contain transition-transform group-hover:scale-110" />
+              <img src={logo} alt="Logo" className="h-9 sm:h-10 w-auto object-contain transition-transform group-hover:scale-105" />
             ) : (
-              <div className="text-3xl animate-pulse group-hover:scale-110 transition-transform">🔥</div>
+              <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-cyan-500/35 bg-slate-900 text-amber-400 shadow-lg shadow-cyan-500/10">
+                <Sparkles className="h-5 w-5 transition-transform duration-300 group-hover:scale-110" />
+              </div>
             )}
 
             <div className="flex flex-col leading-tight">
-              <h1 className="font-display text-lg md:text-xl font-bold text-white tracking-tight">
-                Firefly <span className="text-blue-400">Laptop</span>
-              </h1>
-              {/* Teks kecil di bawah nama brand */}
-              <span className="text-[8px] font-bold text-slate-500 uppercase tracking-[0.2em]">
-                v.{__APP_VERSION__}
+              <span className="font-display text-base sm:text-lg font-bold text-slate-50 tracking-tight">
+                Firefly <span className="text-cyan-400">System</span>
+              </span>
+              <span className="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-[0.18em]">
+                v.{version}
               </span>
             </div>
           </Link>
 
-          {/* 2. Bagian Kanan: Auth & Dropdown */}
-          <div className="flex items-center gap-4">
+          {/* 2. Bagian Tengah: Judul + Sublabel Simetris (Tanpa Ikon) */}
+          <div className="flex flex-col items-center justify-center text-center pointer-events-none select-none md:absolute md:left-1/2 md:-translate-x-1/2">
+            <h2 className="font-display text-sm sm:text-base font-bold tracking-tight text-slate-50 leading-none">
+              {currentPage.title}
+            </h2>
+            <span className="hidden sm:block font-mono text-[10px] font-bold tracking-[0.18em] text-slate-400 uppercase mt-1 leading-none">
+              {currentPage.subtitle}
+            </span>
+            <span className={`mt-1.5 h-[2px] w-10 sm:w-12 rounded-full bg-gradient-to-r ${currentPage.bar} opacity-85`} />
+          </div>
+
+          {/* 3. Bagian Kanan: Toko, ThemeSwitcher, Auth & Workspace Dropdown */}
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <Link
+              to="/toko"
+              aria-label="Toko"
+              className={`flex h-10 items-center gap-1.5 rounded-xl border px-3 transition-all text-xs font-semibold ${
+                location.pathname === '/toko' || location.pathname === '/lapak'
+                  ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-300'
+                  : 'border-slate-700/80 bg-slate-900/70 text-slate-200 hover:border-cyan-400/50 hover:text-cyan-300'
+              }`}
+            >
+              <Store size={16} />
+              <span className="hidden sm:inline">Toko</span>
+            </Link>
+
+            {/* Kontrol Tema Header (Icon + Dropdown) */}
+            <ThemeSwitcher />
+
             {!isAdmin ? (
               // Tampilan jika BELUM login
               <Link
                 to="/admin/login"
-                className="flex items-center gap-2 px-5 py-2 rounded-full 
-                           bg-white/5 border border-white/10 text-white 
-                           hover:bg-blue-600 hover:border-blue-400 transition-all text-sm font-medium"
+                aria-label="Admin Login"
+                className="flex h-10 items-center gap-2 px-3.5 sm:px-4 rounded-xl 
+                           bg-slate-900/80 border border-slate-700/80 text-slate-100 
+                           hover:bg-cyan-500 hover:text-slate-950 hover:border-cyan-400 transition-all text-xs sm:text-sm font-semibold"
               >
                 <Lock size={16} />
-                <span>Admin</span>
+                <span className="hidden sm:inline">Admin</span>
               </Link>
             ) : (
               // Tampilan jika SUDAH login (DROPDOWN)
               <div className="relative" ref={dropdownRef}>
                 <button
                   onClick={() => setIsOpen(!isOpen)}
-                  className="flex items-center gap-2 px-4 py-2 rounded-full 
-                             bg-blue-600 text-white hover:bg-blue-500 
-                             transition-all duration-300 text-sm font-medium shadow-lg shadow-blue-900/20"
+                  className="flex h-10 items-center gap-2 px-3.5 sm:px-4 rounded-xl 
+                             bg-cyan-500 text-slate-950 hover:bg-cyan-400 
+                             transition-all duration-300 text-xs sm:text-sm font-bold shadow-lg shadow-cyan-500/20"
                 >
-                  <LayoutDashboard size={18} />
+                  <LayoutDashboard size={17} />
                   <span className="hidden md:inline">My Workspace</span>
-                  <ChevronDown size={16} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                  <ChevronDown size={15} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                 </button>
 
                 {/* Dropdown Menu Items */}
@@ -137,62 +184,34 @@ const Navbar = ({ logo }) => {
                       <p className="text-[10px] uppercase tracking-widest text-slate-400 px-3 py-1">Management</p>
                     </div>
 
-                    <Link to="/admin/dashboard" onClick={() => setIsOpen(false)}
+                    <Link to="/landing" onClick={() => setIsOpen(false)}
                       className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
-                      <Laptop size={18} className="text-blue-400" />
-                      Stok Laptop
+                      <UserCircle size={18} className="text-cyan-400" />
+                      Profile
                     </Link>
 
-                    {/* Uang Manager - Existing */}
-                    <Link to="/finance" onClick={() => setIsOpen(false)}
+                    <Link to="/projects" onClick={() => setIsOpen(false)}
                       className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
-                      <Wallet size={18} className="text-emerald-400" />
-                      Uang Manager
+                      <FolderKanban size={18} className="text-amber-400" />
+                      Projects & Alat
                     </Link>
 
-                    {/* Vision Goals - NEW (Pelacakan Target) */}
-                    <Link to="/goals" onClick={() => setIsOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
-                      <Target size={18} className="text-emerald-400" />
-                      Vision Goals
-                    </Link>
-
-                    {/* Tugas Harian - Existing */}
-                    <Link to="/todo" onClick={() => setIsOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
-                      <CheckSquare size={18} className="text-amber-400" />
-                      Tugas Harian
-                    </Link>
-
-                    {/* Inventaris Aset - NEW (Penting untuk modal 100jt) */}
                     <Link to="/assets" onClick={() => setIsOpen(false)}
                       className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
                       <Package size={18} className="text-cyan-400" />
                       Gudang Aset
                     </Link>
 
-                    {/* Log Harian - NEW (Bahan bakar Peta Realitas) */}
-                    <Link to="/logs" onClick={() => setIsOpen(false)}
+                    <Link to="/finance" onClick={() => setIsOpen(false)}
                       className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
-                      <Activity size={18} className="text-rose-400" />
-                      Kondisi Harian
+                      <Wallet size={18} className="text-emerald-400" />
+                      Uang Manager
                     </Link>
 
-                    {/* AI Advisor - NEW (Pusat Komando/Tuning Prompt) */}
-                    <Link to="/ai-advisor" onClick={() => setIsOpen(false)}
+                    <Link to="/admin/dashboard" onClick={() => setIsOpen(false)}
                       className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
-                      <Cpu size={18} className="text-purple-400" />
-                      AI Penasehat
-                    </Link>
-
-                    {/* PC Builder - NEW (Simulasi Rakitan Komputer) */}
-                    <Link to="/builder" onClick={() => setIsOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
-                      <Layers size={18} className="text-cyan-400" />
-                      <div className="flex flex-col">
-                        <span>Simulasi Rakitan</span>
-                        <span className="text-[10px] text-slate-500 italic">Peta Realitas Hardware</span>
-                      </div>
+                      <Laptop size={18} className="text-blue-400" />
+                      Stok Laptop
                     </Link>
 
                     <button

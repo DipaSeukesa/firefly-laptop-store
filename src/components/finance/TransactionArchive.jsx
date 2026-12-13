@@ -2,10 +2,12 @@ import React, { useState, useRef } from 'react';
 import { 
   ChevronDown, ChevronRight, Folder, ShoppingBag, 
   Wrench, Box, Wallet, User, ArrowRightLeft, 
-  TrendingUp, Pencil, Trash2, CreditCard, MinusCircle 
+  TrendingUp, Pencil, Trash2, CreditCard, MinusCircle,
+  ListOrdered, Archive
 } from 'lucide-react';
+import IconHint from '../IconHint';
 
-const TransactionArchive = ({ transactions, wallets, handleEdit, handleDelete }) => {
+const TransactionArchive = ({ transactions, wallets, handleEdit, handleDelete, viewMode = 'archive', setViewMode }) => {
   const [expanded, setExpanded] = useState({});
 
   const toggle = (key) => {
@@ -116,7 +118,51 @@ const TransactionArchive = ({ transactions, wallets, handleEdit, handleDelete })
   };
 
   return (
-    <div className="mt-8 bg-slate-900/50 rounded-[2rem] border border-white/10 overflow-hidden mb-20">
+    <div className="bg-slate-900/50 rounded-[1.5rem] border border-white/10 overflow-hidden mb-20">
+      <div className="px-5 py-4 border-b border-white/5 flex justify-between items-center gap-3 bg-white/[0.02]">
+        <div className="flex items-center gap-3">
+          <h3 className="font-bold text-xs md:text-sm flex items-center gap-2 text-white">
+            <Archive size={14} className="text-amber-400" />
+            Arsip
+          </h3>
+
+          {setViewMode && (
+            <div className="relative flex p-1 bg-slate-950/80 border border-slate-800 rounded-xl overflow-hidden">
+              <div
+                className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-lg transition-all duration-300 shadow"
+                style={{
+                  transform: `translateX(${viewMode === 'table' ? '0%' : '100%'})`,
+                  backgroundColor: viewMode === 'table' ? '#06b6d4' : '#f59e0b',
+                }}
+              />
+              <IconHint title="Arus Kas" description="Tampilkan tabel transaksi harian & bulanan">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('table')}
+                  aria-label="Arus Kas"
+                  className={`relative z-10 flex h-7 w-9 items-center justify-center rounded-lg transition-colors ${
+                    viewMode === 'table' ? 'text-slate-950' : 'text-slate-400 hover:text-slate-100'
+                  }`}
+                >
+                  <ListOrdered size={14} />
+                </button>
+              </IconHint>
+              <IconHint title="Laporan Arsip" description="Tampilkan arsip ringkasan per kategori">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('archive')}
+                  aria-label="Laporan Arsip"
+                  className={`relative z-10 flex h-7 w-9 items-center justify-center rounded-lg transition-colors ${
+                    viewMode === 'archive' ? 'text-slate-950' : 'text-slate-400 hover:text-slate-100'
+                  }`}
+                >
+                  <Archive size={14} />
+                </button>
+              </IconHint>
+            </div>
+          )}
+        </div>
+      </div>
       <div className="divide-y divide-white/5">
         {Object.entries(groupedData).map(([mYear, mData]) => (
           <Row key={mYear} level={0} label={mYear} amount={mData.total} isOpen={expanded[mYear]} onClick={() => toggle(mYear)}>

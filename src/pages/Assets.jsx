@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../lib/supabase';
 import { useNavigate } from 'react-router-dom';
-import { Plus, ChevronLeft, Package } from 'lucide-react';
+import { Plus, ChevronLeft, Package, RefreshCw, Wallet, CheckCircle2, ArrowRight } from 'lucide-react';
+import Navbar from '../components/Navbar';
 
 // Import Komponen Pecahan
 import RealityInsight from '../components/Asset/RealityInsight';
@@ -22,6 +23,9 @@ const Assets = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterLayer, setFilterLayer] = useState('all');
   const [editingId, setEditingId] = useState(null);
+  const [asetWallet, setAsetWallet] = useState(null);
+  const [syncingWallet, setSyncingWallet] = useState(false);
+  const [syncNotice, setSyncNotice] = useState('');
 
   const initialFormState = {
     nama_barang: '', kategori_layer: 1, kondisi: 'Bagus',
@@ -34,7 +38,22 @@ const Assets = () => {
 
   const [formData, setFormData] = useState(initialFormState);
 
-  useEffect(() => { fetchAssets(); }, []);
+  useEffect(() => {
+    fetchAssets();
+    fetchAsetWallet();
+  }, []);
+
+  const fetchAsetWallet = async () => {
+    try {
+      const { data } = await supabase.from('wallets').select('*');
+      if (data && data.length > 0) {
+        const found = data.find((w) => (w.name || '').toLowerCase().includes('aset'));
+        setAsetWallet(found || null);
+      }
+    } catch (err) {
+      console.error('Gagal memuat dompet aset:', err.message);
+    }
+  };
 
   const fetchAssets = async (silent = false) => {
     try {
@@ -367,36 +386,137 @@ const Assets = () => {
     fetchAssets(true);
   };
 
+  const handleSyncAsetToFinance = async () => {
+    if (!asetWallet) return;
+    setSyncingWallet(true);
+    setSyncNotice('');
+    try {
+      const targetBalance = Number(stats.totalModal) || 0;
+      const oldBalance = Number(asetWallet.balance) || 0;
+      const oldInitial = Number(asetWallet.initial_balance) || 0;
+      const newInitialBalance = oldInitial + (targetBalance - oldBalance);
+
+      const { error } = await supabase
+        .from('wallets')
+        .update({
+          initial_balance: newInitialBalance,
+          balance: targetBalance,
+        })
+        .eq('id', asetWallet.id);
+
+      if (error) throw error;
+      setAsetWallet((prev) =>
+        prev ? { ...prev, initial_balance: newInitialBalance, balance: targetBalance } : prev
+      );
+      setSyncNotice('Saldo awal & saldo akhir dompet aset di Keuangan berhasil disinkronkan.');
+    } catch (err) {
+      alert('Gagal sinkronisasi saldo aset: ' + err.message);
+    } finally {
+      setSyncingWallet(false);
+    }
+  };
+
+  const financeDiff = asetWallet ? (Number(stats.totalModal) || 0) - (Number(asetWallet.balance) || 0) : 0;
+
   return (
-    <div className="min-h-screen bg-slate-950 text-white p-4 sm:p-6 pb-32 font-sans selection:bg-cyan-500 selection:text-black">
-      <div className="max-w-5xl mx-auto">
-        {/* HEADER */}
-        <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-800/80">
-          <button 
-            onClick={() => navigate('/')} 
-            className="flex items-center gap-1.5 px-3 py-2 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl text-slate-300 hover:text-white transition-colors text-xs font-semibold"
-          >
-            <ChevronLeft size={16} />
-            <span>Beranda</span>
-          </button>
-          
-          <div className="text-center">
-            <h1 className="text-xl sm:text-2xl font-black text-cyan-400 tracking-tight flex items-center justify-center gap-2">
-              <Package size={22} className="text-cyan-400" /> GUDANG ASET
-            </h1>
-            <p className="text-xs text-slate-400 font-medium tracking-wide mt-0.5">
-              Sistem Manajemen Stok & Reality Mapping Lab
-            </p>
+    <div className="min-h-screen bg-slate-950 text-slate-100 pb-32 font-sans selection:bg-cyan-500 selection:text-slate-950 overflow-x-hidden">
+      <Navbar />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24">
+        {/* MODERN BENTO HEADER */}
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6 rounded-3xl border border-slate-800 bg-slate-900/80 p-5 backdrop-blur-xl">
+          <div className="flex items-center gap-3.5">
+            <button
+              onClick={() => navigate('/')}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/75 text-slate-300 hover:border-cyan-400 hover:text-cyan-300 transition-colors"
+              aria-label="Kembali ke Hub"
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <div>
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-50 tracking-tight flex items-center gap-2">
+                <Package size={22} className="text-cyan-400" />
+                Gudang Aset & Reality Lab
+              </h1>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Stok laptop dagangan, sparepart, alat kerja, dan sinkronisasi saldo aset keuangan
+              </p>
+            </div>
           </div>
 
-          <button 
+          <button
             onClick={() => { setEditingId(null); setFormData(initialFormState); setShowModal(true); }}
-            className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-cyan-950/40"
+            className="inline-flex min-h-[42px] items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-lg shadow-cyan-500/20"
           >
             <Plus size={16} />
             <span>Tambah Aset</span>
           </button>
-          <div className="sm:hidden w-10"></div>
+        </div>
+
+        {/* INTEGRASI SALDO ASET <-> KEUANGAN */}
+        <div className="mb-6 rounded-3xl border border-cyan-500/30 bg-slate-900/80 p-5 backdrop-blur-xl">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 flex-1">
+              <div className="rounded-2xl border border-slate-800 bg-slate-950/75 px-4 py-3">
+                <span className="text-xs text-slate-400">Nilai Modal Aset Fisik</span>
+                <div className="font-mono mt-1 text-lg font-bold text-cyan-400">
+                  Rp {Number(stats.totalModal || 0).toLocaleString('id-ID')}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-800 bg-slate-950/75 px-4 py-3">
+                <span className="text-xs text-slate-400">
+                  Saldo Dompet {asetWallet ? `(${asetWallet.name})` : 'Aset'}
+                </span>
+                <div className="font-mono mt-1 text-lg font-bold text-emerald-400">
+                  {asetWallet
+                    ? `Rp ${Number(asetWallet.balance || 0).toLocaleString('id-ID')}`
+                    : 'Belum ada dompet Aset'}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-800 bg-slate-950/75 px-4 py-3">
+                <span className="text-xs text-slate-400">Selisih Sinkronisasi</span>
+                <div
+                  className={`font-mono mt-1 text-lg font-bold ${
+                    financeDiff === 0 ? 'text-emerald-400' : 'text-amber-400'
+                  }`}
+                >
+                  {financeDiff === 0
+                    ? 'Sinkron (Rp 0)'
+                    : `Rp ${financeDiff.toLocaleString('id-ID')}`}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {asetWallet && (
+                <button
+                  type="button"
+                  disabled={syncingWallet || financeDiff === 0}
+                  onClick={handleSyncAsetToFinance}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition-all hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <RefreshCw size={15} className={syncingWallet ? 'animate-spin' : ''} />
+                  <span>{financeDiff === 0 ? 'Sudah Sinkron' : 'Sinkronkan ke Keuangan'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate('/finance')}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl border border-slate-700 bg-slate-950/75 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:border-cyan-400 hover:text-cyan-300 transition-colors"
+              >
+                <Wallet size={15} className="text-emerald-400" />
+                <span>Buka Keuangan</span>
+                <ArrowRight size={14} />
+              </button>
+            </div>
+          </div>
+
+          {syncNotice && (
+            <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+              <CheckCircle2 size={14} />
+              <span>{syncNotice}</span>
+            </div>
+          )}
         </div>
 
         <AssetStats stats={stats} />

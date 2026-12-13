@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <defs>
+    <radialGradient id="coreGlowLight" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0284C7" stop-opacity="0.18" />
+      <stop offset="55%" stop-color="#059669" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#F8FAFC" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="amberGlowLight" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.9" />
+      <stop offset="50%" stop-color="#F59E0B" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="cyanEmeraldLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+    <linearGradient id="cardSurfaceLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F1F5F9" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background Light Architectural Frame -->
+  <rect width="800" height="520" rx="28" fill="#F8FAFC" />
+  <circle cx="400" cy="260" r="240" fill="url(#coreGlowLight)">
+    <animate attributeName="r" values="220;255;220" dur="6s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- Subtle Light Grid -->
+  <g stroke="#E2E8F0" stroke-width="1" opacity="0.85">
+    <line x1="0" y1="104" x2="800" y2="104" />
+    <line x1="0" y1="208" x2="800" y2="208" />
+    <line x1="0" y1="312" x2="800" y2="312" />
+    <line x1="0" y1="416" x2="800" y2="416" />
+    <line x1="160" y1="0" x2="160" y2="520" />
+    <line x1="320" y1="0" x2="320" y2="520" />
+    <line x1="480" y1="0" x2="480" y2="520" />
+    <line x1="640" y1="0" x2="640" y2="520" />
+  </g>
+
+  <!-- Orbiting Rings -->
+  <g transform="translate(400 260)">
+    <circle r="195" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="6 8">
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="36s" repeatCount="indefinite" />
+    </circle>
+    <circle r="145" stroke="#0284C7" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="28 14">
+      <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="22s" repeatCount="indefinite" />
+    </circle>
+    <circle r="96" stroke="#059669" stroke-opacity="0.4" stroke-width="1.5" stroke-dasharray="10 10">
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="16s" repeatCount="indefinite" />
+    </circle>
+  </g>
+
+  <!-- Animated Data Flow Circuit Lines -->
+  <g stroke-width="2.2" stroke-linecap="round">
+    <path d="M 335 225 L 245 140 L 175 140" stroke="#0284C7" stroke-opacity="0.25" />
+    <path d="M 335 225 L 245 140 L 175 140" stroke="#0284C7" stroke-dasharray="12 80">
+      <animate attributeName="stroke-dashoffset" from="92" to="0" dur="2.6s" repeatCount="indefinite" />
+    </path>
+
+    <path d="M 465 225 L 555 140 L 625 140" stroke="#059669" stroke-opacity="0.25" />
+    <path d="M 465 225 L 555 140 L 625 140" stroke="#059669" stroke-dasharray="12 80">
+      <animate attributeName="stroke-dashoffset" from="0" to="92" dur="2.4s" repeatCount="indefinite" />
+    </path>
+
+    <path d="M 335 295 L 245 380 L 175 380" stroke="#059669" stroke-opacity="0.25" />
+    <path d="M 335 295 L 245 380 L 175 380" stroke="#059669" stroke-dasharray="12 80">
+      <animate attributeName="stroke-dashoffset" from="92" to="0" dur="3s" repeatCount="indefinite" />
+    </path>
+
+    <path d="M 465 295 L 555 380 L 625 380" stroke="#D97706" stroke-opacity="0.3" />
+    <path d="M 465 295 L 555 380 L 625 380" stroke="#D97706" stroke-dasharray="12 80">
+      <animate attributeName="stroke-dashoffset" from="0" to="92" dur="2.8s" repeatCount="indefinite" />
+    </path>
+  </g>
+
+  <!-- Central Firefly Core Node -->
+  <g transform="translate(400 260)">
+    <polygon points="0,-64 56,-32 56,32 0,64 -56,32 -56,-32" fill="url(#cardSurfaceLight)" stroke="url(#cyanEmeraldLight)" stroke-width="2" />
+    <polygon points="0,-42 36,-21 36,21 0,42 -36,21 -36,-21" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2" />
+    <circle cx="0" cy="0" r="16" fill="url(#amberGlowLight)">
+      <animate attributeName="r" values="12;20;12" dur="2.6s" repeatCount="indefinite" />
+    </circle>
+    <circle cx="0" cy="0" r="6" fill="#D97706" />
+  </g>
+
+  <!-- Module Node 1 -->
+  <g transform="translate(55 95)">
+    <rect width="128" height="86" rx="16" fill="url(#cardSurfaceLight)" stroke="#0284C7" stroke-opacity="0.45" stroke-width="1.5" />
+    <rect x="16" y="16" width="38" height="26" rx="5" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5" />
+    <line x1="12" y1="46" x2="58" y2="46" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round" />
+    <circle cx="106" cy="22" r="4" fill="#0284C7">
+      <animate attributeName="opacity" values="1;0.3;1" dur="2s" repeatCount="indefinite" />
+    </circle>
+    <rect x="16" y="58" width="68" height="6" rx="3" fill="#CBD5E1" />
+    <rect x="16" y="70" width="44" height="5" rx="2.5" fill="#0284C7" fill-opacity="0.7" />
+  </g>
+
+  <!-- Module Node 2 -->
+  <g transform="translate(617 95)">
+    <rect width="128" height="86" rx="16" fill="url(#cardSurfaceLight)" stroke="#059669" stroke-opacity="0.45" stroke-width="1.5" />
+    <g transform="translate(16 16)">
+      <rect x="0" y="0" width="16" height="14" rx="3" fill="#BAE6FD" stroke="#0284C7" stroke-width="1" />
+      <rect x="20" y="0" width="16" height="14" rx="3" fill="#A7F3D0" stroke="#059669" stroke-width="1" />
+      <rect x="40" y="0" width="16" height="14" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1" />
+      <rect x="0" y="18" width="16" height="14" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1" />
+      <rect x="20" y="18" width="16" height="14" rx="3" fill="#FDE68A" stroke="#D97706" stroke-width="1" />
+      <rect x="40" y="18" width="16" height="14" rx="3" fill="#A7F3D0" stroke="#059669" stroke-width="1" />
+    </g>
+    <circle cx="106" cy="22" r="4" fill="#059669">
+      <animate attributeName="opacity" values="0.3;1;0.3" dur="1.8s" repeatCount="indefinite" />
+    </circle>
+    <rect x="16" y="58" width="76" height="6" rx="3" fill="#CBD5E1" />
+    <rect x="16" y="70" width="52" height="5" rx="2.5" fill="#059669" fill-opacity="0.7" />
+  </g>
+
+  <!-- Module Node 3 -->
+  <g transform="translate(55 339)">
+    <rect width="128" height="86" rx="16" fill="url(#cardSurfaceLight)" stroke="#059669" stroke-opacity="0.45" stroke-width="1.5" />
+    <polyline points="16,44 34,34 50,38 72,20 92,24" fill="none" stroke="#059669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="92" cy="24" r="4" fill="#059669">
+      <animate attributeName="r" values="3.5;6;3.5" dur="2.2s" repeatCount="indefinite" />
+    </circle>
+    <rect x="16" y="58" width="64" height="6" rx="3" fill="#CBD5E1" />
+    <rect x="16" y="70" width="84" height="5" rx="2.5" fill="#059669" fill-opacity="0.65" />
+  </g>
+
+  <!-- Module Node 4 -->
+  <g transform="translate(617 339)">
+    <rect width="128" height="86" rx="16" fill="url(#cardSurfaceLight)" stroke="#D97706" stroke-opacity="0.45" stroke-width="1.5" />
+    <rect x="16" y="16" width="34" height="34" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5" />
+    <rect x="24" y="24" width="18" height="18" rx="4" fill="#D97706" fill-opacity="0.3" />
+    <circle cx="106" cy="22" r="4" fill="#D97706">
+      <animate attributeName="opacity" values="1;0.35;1" dur="2.4s" repeatCount="indefinite" />
+    </circle>
+    <rect x="60" y="20" width="32" height="6" rx="3" fill="#CBD5E1" />
+    <rect x="60" y="32" width="24" height="5" rx="2.5" fill="#D97706" fill-opacity="0.7" />
+    <rect x="16" y="60" width="90" height="6" rx="3" fill="#CBD5E1" />
+    <rect x="16" y="71" width="58" height="5" rx="2.5" fill="#0284C7" fill-opacity="0.7" />
+  </g>
+
+  <!-- Floating Animated Spark Particles -->
+  <g>
+    <circle cx="290" cy="110" r="3.5" fill="#D97706">
+      <animateMotion path="M 0,0 C 20,-18 45,12 10,28 C -20,16 -10,-12 0,0" dur="7s" repeatCount="indefinite" />
+      <animate attributeName="opacity" values="0.35;1;0.35" dur="3.5s" repeatCount="indefinite" />
+    </circle>
+    <circle cx="515" cy="395" r="3" fill="#0284C7">
+      <animateMotion path="M 0,0 C -22,-14 -38,18 -8,24 C 18,12 14,-10 0,0" dur="8s" repeatCount="indefinite" />
+      <animate attributeName="opacity" values="0.4;1;0.4" dur="2.8s" repeatCount="indefinite" />
+    </circle>
+  </g>
+</svg>
