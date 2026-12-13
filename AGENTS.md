@@ -86,6 +86,11 @@ firefly-laptop-store/
    - Aksen Aksi: Cyan (`text-cyan-400`, `bg-cyan-500`), Emerald untuk profit/uang masuk, Rose untuk servis/peringatan.
 3. **Aksesibilitas Sentuh (Touchscreen Friendly)**:
    - Tombol-tombol aksi (Edit, Hapus, Expand, Filter) harus selalu terlihat atau memiliki kontras jelas, jangan menyembunyikannya hanya pada status *hover mouse*, agar pengguna HP/tablet dapat menggunakannya dengan nyaman.
+4. **Tooltip Penjelasan Tombol (`IconHint`) di Semua Halaman**:
+   - Setiap tombol aksi atau ikon (terutama tombol berbasis ikon) wajib dibungkus komponen [`IconHint`](src/components/IconHint.jsx) (berbasis `createPortal` agar tidak terpotong `overflow-hidden`).
+   - **Perilaku Wajib Desktop vs HP**: Di **Desktop** (`hover: hover` + `pointer: fine`), tooltip muncul saat disorot kursor; di **HP/Android**, tooltip **hanya boleh muncul saat ditahan lama (*long-press* `>= 450ms`)** dan **dilarang muncul saat tap/klik biasa** atau saat *scroll*.
+5. **Privasi Saldo & Tema Global**:
+   - Angka saldo/keuangan sensitif secara default disensor (`Rp ********`) dengan tombol ikon mata (`Eye` / `EyeOff`) untuk membuka/menutupnya, dan seluruh halaman wajib mendukung 3 mode tema (**Rekomendasi**, **Dark**, **Light**).
 
 ### C. Integritas Skema Database Supabase
 1. Selalu pertahankan nama kolom tabel yang ada (`nama_barang`, `kategori_layer`, `harga_modal`, `lokasi_penyimpanan`, `qty`, dll.).

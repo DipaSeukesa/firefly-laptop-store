@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom';
 
 /**
  * Pembungkus tombol/elemen berbasis ikon dengan kotak keterangan mengambang (Portal-based):
- * - Tidak pernah terpotong oleh parent overflow-hidden
- * - Desktop: muncul saat hover / focus
- * - HP / Layar sentuh: muncul saat ditahan (long-press ~380ms)
+ * - Desktop (mouse fine pointer): muncul saat hover / keyboard focus-visible
+ * - HP / Layar sentuh (Android/iOS): HANYA muncul saat ditahan (long-press >= 450ms),
+ *   TIDAK muncul saat tap/klik biasa atau saat scroll.
  */
 const IconHint = ({
   title,
@@ -20,6 +20,13 @@ const IconHint = ({
   const wrapperRef = useRef(null);
   const holdTimerRef = useRef(null);
   const hideTimerRef = useRef(null);
+  const lastTouchTimeRef = useRef(0);
+  const longPressTriggeredRef = useRef(false);
+
+  const canHoverWithMouse = () => {
+    if (typeof window === 'undefined' || !window.matchMedia) return true;
+    return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  };
 
   const updateCoords = useCallback(() => {
     if (!wrapperRef.current) return;
@@ -66,22 +73,66 @@ const IconHint = ({
     setVisible(true);
   };
 
-  const handleTouchStart = () => {
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    holdTimerRef.current = setTimeout(() => {
-      showHint();
-    }, 380);
+  const handleMouseEnter = () => {
+    if (!canHoverWithMouse()) return;
+    if (Date.now() - lastTouchTimeRef.current < 800) return;
+    showHint();
   };
 
-  const handleTouchEnd = () => {
+  const handleMouseLeave = () => {
+    if (!canHoverWithMouse()) return;
+    setVisible(false);
+  };
+
+  const handleFocus = (e) => {
+    if (!canHoverWithMouse()) return;
+    if (Date.now() - lastTouchTimeRef.current < 800) return;
+    if (e.target?.matches && !e.target.matches(':focus-visible')) return;
+    showHint();
+  };
+
+  const handleTouchStart = () => {
+    lastTouchTimeRef.current = Date.now();
+    longPressTriggeredRef.current = false;
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+
+    holdTimerRef.current = setTimeout(() => {
+      longPressTriggeredRef.current = true;
+      showHint();
+      if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        navigator.vibrate(25);
+      }
+    }, 450);
+  };
+
+  const handleTouchMove = () => {
+    // Batalkan hold jika pengguna sedang menggeser/scroll layar
     if (holdTimerRef.current) {
       clearTimeout(holdTimerRef.current);
       holdTimerRef.current = null;
     }
-    if (visible) {
+  };
+
+  const handleTouchEnd = () => {
+    lastTouchTimeRef.current = Date.now();
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    if (longPressTriggeredRef.current) {
       hideTimerRef.current = setTimeout(() => {
         setVisible(false);
-      }, 1500);
+        longPressTriggeredRef.current = false;
+      }, 1800);
+    }
+  };
+
+  const handleClickCapture = (e) => {
+    // Jika baru saja memunculkan keterangan lewat hold lama, cegah klik tombol tidak sengaja
+    if (longPressTriggeredRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
     }
   };
 
@@ -89,13 +140,15 @@ const IconHint = ({
     <div
       ref={wrapperRef}
       className={`relative inline-flex ${className}`}
-      onMouseEnter={showHint}
-      onMouseLeave={() => setVisible(false)}
-      onFocus={showHint}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      onFocus={handleFocus}
       onBlur={() => setVisible(false)}
       onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
+      onClickCapture={handleClickCapture}
     >
       {children}
 
