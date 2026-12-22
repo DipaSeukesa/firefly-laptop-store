@@ -7,7 +7,17 @@ import {
 } from 'lucide-react';
 import IconHint from '../IconHint';
 
-const TransactionArchive = ({ transactions, wallets, handleEdit, handleDelete, viewMode = 'archive', setViewMode }) => {
+const TransactionArchive = ({
+  transactions,
+  wallets,
+  handleEdit,
+  handleDelete,
+  viewMode = 'archive',
+  setViewMode,
+  hasOlderMonths = false,
+  loadingOlder = false,
+  onLoadPreviousMonth,
+}) => {
   const [expanded, setExpanded] = useState({});
 
   const toggle = (key) => {
@@ -169,7 +179,8 @@ const TransactionArchive = ({ transactions, wallets, handleEdit, handleDelete, v
             {Object.entries(mData.types).map(([type, tData]) => (
               <Row key={type} level={1} label={type} amount={tData.total} isOpen={expanded[mYear+type]} onClick={() => toggle(mYear+type)}>
                 {Object.entries(tData.cats).map(([cat, cData]) => {
-                  const hasSub = cat === 'Pengeluaran';
+                  const subKeys = Object.keys(cData.subs || {});
+                  const hasSub = subKeys.length > 1 || (subKeys.length === 1 && subKeys[0] !== 'Umum');
                   return (
                     <Row key={cat} level={2} label={cat} amount={cData.total} feeLabel={cat === 'transfer' ? cData.totalFee : null} isOpen={expanded[mYear+type+cat]} onClick={() => toggle(mYear+type+cat)}>
                       {Object.entries(cData.subs).map(([sub, sData]) => (
@@ -191,6 +202,18 @@ const TransactionArchive = ({ transactions, wallets, handleEdit, handleDelete, v
           </Row>
         ))}
       </div>
+      {hasOlderMonths && onLoadPreviousMonth && (
+        <div className="py-4 flex justify-center border-t border-white/5 bg-white/[0.01]">
+          <button
+            type="button"
+            disabled={loadingOlder}
+            onClick={onLoadPreviousMonth}
+            className="flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-300 hover:bg-indigo-500/20 disabled:opacity-50 transition-all"
+          >
+            {loadingOlder ? 'Memuat...' : 'Muat Bulan Sebelumnya'}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

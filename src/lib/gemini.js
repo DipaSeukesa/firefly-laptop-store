@@ -1,5 +1,6 @@
 // src/lib/gemini.js
 // Service Integrasi Google Gemini AI & Voice-to-Text (Web Speech API)
+import { FINANCE_SUBCATEGORIES, getSubcategoriesFor } from './financeCategories';
 
 const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || '';
 
@@ -696,9 +697,13 @@ ATURAN PEMETAAN FIELD PER ITEM:
    - Jika "toko": "pemasukan penjualan" | "pemasukan jasa" | "pembelian aset" | "pengeluaran operasional".
    - Jika "pribadi": "Pemasukan" | "Pengeluaran" | "transfer".
 4. "sub_kategori":
-   - Jika "pribadi" & "Pemasukan": pilih satu dari "Gaji Guru" | "Hibah" | "Lainnya".
-   - Jika "pribadi" & "Pengeluaran": pilih satu dari "Makanan Pokok" | "Cemilan" | "Tanggungan" | "Kebutuhan Sekunder" | "Tagihan".
-   - Selain itu "".
+   - Jika "pribadi" & "Pemasukan": pilih satu dari ${JSON.stringify(FINANCE_SUBCATEGORIES.pribadi.Pemasukan)}.
+   - Jika "pribadi" & "Pengeluaran": pilih satu dari ${JSON.stringify(FINANCE_SUBCATEGORIES.pribadi.Pengeluaran)}.
+   - Jika "toko" & "pemasukan penjualan": pilih satu dari ${JSON.stringify(FINANCE_SUBCATEGORIES.toko['pemasukan penjualan'])}.
+   - Jika "toko" & "pemasukan jasa": pilih satu dari ${JSON.stringify(FINANCE_SUBCATEGORIES.toko['pemasukan jasa'])}.
+   - Jika "toko" & "pembelian aset": pilih satu dari ${JSON.stringify(FINANCE_SUBCATEGORIES.toko['pembelian aset'])}.
+   - Jika "toko" & "pengeluaran operasional": pilih satu dari ${JSON.stringify(FINANCE_SUBCATEGORIES.toko['pengeluaran operasional'])}.
+   - Jika "transfer": "".
 5. "keterangan": deskripsi ringkas & jelas (nama produk/kegiatan, tanpa harga).
 6. "jumlah": angka integer rupiah (contoh "Rp5.000" -> 5000, "20rb" -> 20000).
 7. "harga_beli": angka integer modal jika penjualan (default 0).
@@ -817,13 +822,11 @@ const normalizeSingleFinanceItem = (parsed, fallbackDesc, wallets, todayStr) => 
       type: 'wallet',
     });
   }
-  if (tipe === 'pribadi' && !isTransfer && !result.sub_kategori) {
+  const expectedSubs = getSubcategoriesFor(tipe, kategori);
+  if (expectedSubs.length > 0 && !result.sub_kategori) {
     missingFields.push({
       field: 'sub_kategori',
-      question:
-        kategori === 'Pemasukan'
-          ? 'Masuk sub-jenis pemasukan pribadi apa?'
-          : 'Masuk sub-jenis pengeluaran pribadi apa?',
+      question: `Pilih sub-kategori untuk ${kategori}:`,
       type: 'sub_kategori',
     });
   }

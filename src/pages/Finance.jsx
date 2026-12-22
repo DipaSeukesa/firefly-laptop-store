@@ -15,12 +15,29 @@ import { deleteFromCloudinaryByUrl } from '../lib/cloudinary';
 const getTodayWitaDate = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
 
+const getCurrentWitaYearMonth = () => {
+  const [y, m] = getTodayWitaDate().split('-').map(Number);
+  return { year: y, month: m - 1 }; // month 0-indexed
+};
+
+const getMonthBounds = (year, month) => {
+  const mm = String(month + 1).padStart(2, '0');
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  return {
+    start: `${year}-${mm}-01`,
+    end: `${year}-${mm}-${String(lastDay).padStart(2, '0')}`,
+  };
+};
+
 const Finance = () => {
 
   // --- [1] STATE ---
   const [transactions, setTransactions] = useState([]);
   const [wallets, setWallets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [hasOlderMonths, setHasOlderMonths] = useState(false);
+  const [loadedFromMonth, setLoadedFromMonth] = useState(getCurrentWitaYearMonth);
   const [showModal, setShowModal] = useState(false);
   const [showFinanceDetail, setShowFinanceDetail] = useState(false);
   const [showWalletList, setShowWalletList] = useState(false);
@@ -69,23 +86,82 @@ const Finance = () => {
     }
   };
 
-  // --- [3] FETCH DATA ---
+  // --- [3] FETCH DATA (DEFAULT 1 BULAN BERJALAN, MUAT BULAN SEBELUMNYA ON-DEMAND) ---
   useEffect(() => {
     fetchData();
   }, []);
 
-  const fetchData = async () => {
+  const fetchData = async (fromMonthOverride = loadedFromMonth) => {
     try {
       setLoading(true);
-      const { data: walletData } = await supabase.from('wallets').select('*').order('name');
-      const { data: financeData } = await supabase.from('finances').select('*').order('tanggal', { ascending: false });
+      const { start } = getMonthBounds(fromMonthOverride.year, fromMonthOverride.month);
+
+      const [{ data: walletData }, { data: financeData }, { data: olderCheck }] =
+        await Promise.all([
+          supabase.from('wallets').select('*').order('name'),
+          supabase
+            .from('finances')
+            .select('*')
+            .gte('tanggal', start)
+            .order('tanggal', { ascending: false }),
+          supabase.from('finances').select('id').lt('tanggal', start).limit(1),
+        ]);
 
       if (walletData) setWallets(walletData);
       if (financeData) setTransactions(financeData);
+      setHasOlderMonths((olderCheck || []).length > 0);
     } catch (err) {
       console.error("Fetch error:", err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadPreviousMonth = async () => {
+    if (loadingOlder || !hasOlderMonths) return;
+    setLoadingOlder(true);
+    try {
+      const currentStart = getMonthBounds(loadedFromMonth.year, loadedFromMonth.month).start;
+      // Cari transaksi paling baru sebelum batas bulan yang sudah dimuat agar tidak melompati bulan kosong
+      const { data: latestOlder } = await supabase
+        .from('finances')
+        .select('tanggal')
+        .lt('tanggal', currentStart)
+        .order('tanggal', { ascending: false })
+        .limit(1);
+
+      if (!latestOlder || latestOlder.length === 0) {
+        setHasOlderMonths(false);
+        return;
+      }
+
+      const [tYear, tMonth] = latestOlder[0].tanggal.split('-').map(Number);
+      const targetMonth = { year: tYear, month: tMonth - 1 };
+      const { start, end } = getMonthBounds(targetMonth.year, targetMonth.month);
+
+      const [{ data: olderRows }, { data: moreCheck }] = await Promise.all([
+        supabase
+          .from('finances')
+          .select('*')
+          .gte('tanggal', start)
+          .lte('tanggal', end)
+          .order('tanggal', { ascending: false }),
+        supabase.from('finances').select('id').lt('tanggal', start).limit(1),
+      ]);
+
+      if (olderRows && olderRows.length > 0) {
+        setTransactions((prev) => {
+          const existingIds = new Set(prev.map((item) => item.id));
+          const uniqueNew = olderRows.filter((item) => !existingIds.has(item.id));
+          return [...prev, ...uniqueNew];
+        });
+      }
+      setLoadedFromMonth(targetMonth);
+      setHasOlderMonths((moreCheck || []).length > 0);
+    } catch (err) {
+      console.error('Gagal memuat bulan sebelumnya:', err);
+    } finally {
+      setLoadingOlder(false);
     }
   };
 
@@ -388,6 +464,9 @@ const Finance = () => {
                     handleDelete={handleDelete}
                     viewMode={viewMode}
                     setViewMode={setViewMode}
+                    hasOlderMonths={hasOlderMonths}
+                    loadingOlder={loadingOlder}
+                    onLoadPreviousMonth={loadPreviousMonth}
                   />
                 </div>
 
@@ -400,6 +479,9 @@ const Finance = () => {
                     handleDelete={handleDelete}
                     viewMode={viewMode}
                     setViewMode={setViewMode}
+                    hasOlderMonths={hasOlderMonths}
+                    loadingOlder={loadingOlder}
+                    onLoadPreviousMonth={loadPreviousMonth}
                   />
                 </div>
               </div>
