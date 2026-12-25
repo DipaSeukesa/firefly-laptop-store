@@ -8,6 +8,7 @@ import AdminLogin from './pages/AdminLogin';
 import AdminDashboard from './pages/AdminDashboard';
 import Finance from './pages/Finance';
 import ProtectedRoute from './components/ProtectedRoute';
+import Navbar from './components/Navbar';
 import Assets from './pages/Assets';
 import Projects from './pages/Projects';
 
@@ -15,6 +16,7 @@ function App() {
   return (
     <ThemeProvider>
       <Router>
+        <Navbar />
         <Routes>
           {/* --- [1] HALAMAN PUBLIK --- */}
           <Route path="/" element={<Home />} />

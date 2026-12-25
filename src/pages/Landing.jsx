@@ -22,7 +22,6 @@ import {
   Zap,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import Navbar from '../components/Navbar';
 import { useTheme } from '../context/ThemeContext';
 
 const QC_PROTOCOLS = {
@@ -234,11 +233,6 @@ const Landing = () => {
         <div className="absolute top-[38%] -right-40 h-[420px] w-[420px] rounded-full bg-emerald-500/10 blur-[120px]" />
         <div className="absolute bottom-16 -left-32 h-[360px] w-[360px] rounded-full bg-amber-500/5 blur-[120px]" />
       </div>
-
-      {/* =========================================================
-          1. UNIFIED NAVBAR (Sama dengan / dan /toko)
-         ========================================================= */}
-      <Navbar logo={storeInfo.logo} />
 
       <main className="relative z-10 pt-20">
         {/* =========================================================

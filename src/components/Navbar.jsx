@@ -2,8 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Lock,
-  LayoutDashboard,
-  ChevronDown,
+  Menu,
   Wallet,
   Laptop,
   Package,
@@ -11,19 +10,89 @@ import {
   Store,
   Sparkles,
   UserCircle,
-  FolderKanban
+  FolderKanban,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import ThemeSwitcher from './ThemeSwitcher';
+import IconHint from './IconHint';
 
-const Navbar = ({ logo }) => {
+const WORKSPACE_DOCK_KEY = 'firefly_workspace_dock_open';
+const DEFAULT_STORE_LOGO = 'https://res.cloudinary.com/beuxkf8t/image/upload/v1798172891/logo.png';
 
+const WORKSPACE_ITEMS = [
+  {
+    to: '/toko',
+    label: 'Toko',
+    shortLabel: 'Toko',
+    mobileLabel: 'Toko',
+    description: 'Etalase katalog laptop',
+    Icon: Store,
+    color: 'text-cyan-400',
+    activePill: 'bg-cyan-500/20 text-cyan-200 font-bold',
+    activeMini: 'bg-cyan-500/25 text-cyan-300',
+  },
+  {
+    to: '/landing',
+    label: 'Profile',
+    shortLabel: 'Profile',
+    mobileLabel: 'Profile',
+    description: 'Profil & standar uji Reality Lab',
+    Icon: UserCircle,
+    color: 'text-sky-400',
+    activePill: 'bg-sky-500/20 text-sky-200 font-bold',
+    activeMini: 'bg-sky-500/25 text-sky-300',
+  },
+  {
+    to: '/projects',
+    label: 'Projects & Alat',
+    shortLabel: 'Projects',
+    mobileLabel: 'Project',
+    description: 'Daftar project & kebutuhan alat',
+    Icon: FolderKanban,
+    color: 'text-amber-400',
+    activePill: 'bg-amber-500/20 text-amber-200 font-bold',
+    activeMini: 'bg-amber-500/25 text-amber-300',
+  },
+  {
+    to: '/assets',
+    label: 'Gudang Aset',
+    shortLabel: 'Gudang Aset',
+    mobileLabel: 'Aset',
+    description: 'Stok fisik & Reality Lab 6-Zona',
+    Icon: Package,
+    color: 'text-cyan-400',
+    activePill: 'bg-cyan-500/20 text-cyan-200 font-bold',
+    activeMini: 'bg-cyan-500/25 text-cyan-300',
+  },
+  {
+    to: '/finance',
+    label: 'Uang Manager',
+    shortLabel: 'Uang Manager',
+    mobileLabel: 'Finance',
+    description: 'Arus kas, multi-dompet & anggaran',
+    Icon: Wallet,
+    color: 'text-emerald-400',
+    activePill: 'bg-emerald-500/20 text-emerald-200 font-bold',
+    activeMini: 'bg-emerald-500/25 text-emerald-300',
+  },
+];
+
+const Navbar = ({ logo = DEFAULT_STORE_LOGO }) => {
   const [show, setShow] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [isOpen, setIsOpen] = useState(false); // Untuk Dropdown
-  const dropdownRef = useRef(null);
+  const [userEmail, setUserEmail] = useState('');
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef(null);
+  const [dockOpen, setDockOpen] = useState(() => {
+    try {
+      const saved = localStorage.getItem(WORKSPACE_DOCK_KEY);
+      return saved !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -44,25 +113,45 @@ const Navbar = ({ logo }) => {
     bar: 'from-cyan-400 to-emerald-400',
   };
 
-  // Gunakan pengecekan agar jika variabel belum siap, aplikasi tidak crash
   const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'loading...';
 
-  // Handle Klik di luar dropdown untuk menutup
+  const toggleDock = (nextVal) => {
+    setDockOpen(nextVal);
+    try {
+      localStorage.setItem(WORKSPACE_DOCK_KEY, String(nextVal));
+    } catch {
+      // Abaikan jika storage penuh
+    }
+  };
+
+  // Seamless push-content ala Gmail (expanded 14rem vs mini rail 4.5rem)
+  useEffect(() => {
+    document.body.classList.remove('has-workspace-sidebar', 'has-workspace-sidebar-mini');
+    if (isAdmin) {
+      document.body.classList.add(
+        dockOpen ? 'has-workspace-sidebar' : 'has-workspace-sidebar-mini'
+      );
+    }
+    return () => {
+      document.body.classList.remove('has-workspace-sidebar', 'has-workspace-sidebar-mini');
+    };
+  }, [isAdmin, dockOpen]);
+
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsOpen(false);
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target)) {
+        setAccountMenuOpen(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   useEffect(() => {
     const controlNavbar = () => {
-      if (window.scrollY > lastScrollY && window.scrollY > 100) {
+      // Di mobile saja auto-hide saat scroll; di desktop tetap menempel seamless seperti Gmail
+      if (window.innerWidth < 768 && window.scrollY > lastScrollY && window.scrollY > 100) {
         setShow(false);
-        setIsOpen(false); // Tutup dropdown saat scroll
       } else {
         setShow(true);
       }
@@ -76,159 +165,264 @@ const Navbar = ({ logo }) => {
     const checkUser = async () => {
       const { data } = await supabase.auth.getSession();
       setIsAdmin(!!data.session);
+      setUserEmail(data.session?.user?.email || '');
     };
     checkUser();
 
-    // Listen perubahan auth (login/logout)
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       setIsAdmin(!!session);
+      setUserEmail(session?.user?.email || '');
     });
 
     return () => authListener.subscription.unsubscribe();
   }, []);
 
   const handleLogout = async () => {
+    setAccountMenuOpen(false);
     await supabase.auth.signOut();
-    setIsOpen(false);
-    navigate('/'); // Kembali ke Home setelah logout
+    navigate('/');
   };
 
+  const accountInitial = (userEmail || 'A').charAt(0).toUpperCase();
+  const accountName = userEmail ? userEmail.split('@')[0] : 'Admin';
+
   return (
-    <nav className={`fixed top-0 left-0 right-0 z-50 transition-transform duration-300 
-      ${show ? 'translate-y-0' : '-translate-y-full'} 
-      bg-slate-900/60 backdrop-blur-xl border-b border-white/10`}>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
-        <div className="relative flex items-center justify-between gap-2">
-
-          {/* 1. Bagian Kiri: Logo & Slogan */}
-          <Link to="/" className="flex items-center gap-3 hover:opacity-85 transition-opacity group shrink-0">
-            {logo ? (
-              <img src={logo} alt="Logo" className="h-9 sm:h-10 w-auto object-contain transition-transform group-hover:scale-105" />
-            ) : (
-              <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-cyan-500/35 bg-slate-900 text-amber-400 shadow-lg shadow-cyan-500/10">
-                <Sparkles className="h-5 w-5 transition-transform duration-300 group-hover:scale-110" />
-              </div>
+    <>
+      {/* --- TOP HEADER BAR SEAMLESS ALA GMAIL --- */}
+      <nav
+        className={`fixed top-0 left-0 right-0 z-50 h-14 sm:h-16 transition-transform duration-300 
+        ${show ? 'translate-y-0' : '-translate-y-full md:translate-y-0'} 
+        bg-slate-950`}
+      >
+        <div className="h-full px-3 sm:px-5 flex items-center justify-between gap-2">
+          {/* 1. Kiri: Hamburger Toggle (Desktop) + Brand Logo */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
+            {isAdmin && (
+              <IconHint
+                title="Menu Utama"
+                description={dockOpen ? 'Perkecil ke mode ikon' : 'Perluas sidebar workspace'}
+                align="left"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleDock(!dockOpen)}
+                  aria-label="Toggle Menu Utama"
+                  className="hidden md:flex h-10 w-10 items-center justify-center rounded-full text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+                >
+                  <Menu size={20} />
+                </button>
+              </IconHint>
             )}
 
-            <div className="flex flex-col leading-tight">
-              <span className="font-display text-base sm:text-lg font-bold text-slate-50 tracking-tight">
-                Firefly <span className="text-cyan-400">System</span>
-              </span>
-              <span className="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-[0.18em]">
-                v.{version}
-              </span>
-            </div>
-          </Link>
+            <Link to="/" className="flex items-center gap-2 sm:gap-2.5 hover:opacity-85 transition-opacity group">
+              {logo ? (
+                <img
+                  src={logo}
+                  alt="Logo"
+                  className="h-7 sm:h-9 w-auto object-contain transition-transform group-hover:scale-105"
+                />
+              ) : (
+                <div className="flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center rounded-lg sm:rounded-xl border border-cyan-500/35 bg-slate-900 text-amber-400">
+                  <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform duration-300 group-hover:scale-110" />
+                </div>
+              )}
 
-          {/* 2. Bagian Tengah: Judul + Sublabel Simetris (Tanpa Ikon) */}
-          <div className="flex flex-col items-center justify-center text-center pointer-events-none select-none md:absolute md:left-1/2 md:-translate-x-1/2">
-            <h2 className="font-display text-sm sm:text-base font-bold tracking-tight text-slate-50 leading-none">
+              <div className="flex flex-col leading-tight">
+                <span className="font-display text-[13px] sm:text-lg font-bold text-slate-50 tracking-tight whitespace-nowrap">
+                  Firefly <span className="text-cyan-400">System</span>
+                </span>
+                <span className="font-mono text-[8.5px] sm:text-[10px] font-bold text-slate-400 tracking-normal sm:tracking-[0.14em] whitespace-nowrap">
+                  v.{version}
+                </span>
+              </div>
+            </Link>
+          </div>
+
+          {/* 2. Tengah: Judul Halaman Selalu Center (Mobile & Desktop) */}
+          <div className="flex flex-col items-center justify-center text-center pointer-events-none select-none absolute left-1/2 -translate-x-1/2 min-w-0">
+            <h2 className="font-display text-xs sm:text-base font-bold tracking-tight text-slate-50 leading-none truncate max-w-[105px] sm:max-w-none">
               {currentPage.title}
             </h2>
             <span className="hidden sm:block font-mono text-[10px] font-bold tracking-[0.18em] text-slate-400 uppercase mt-1 leading-none">
               {currentPage.subtitle}
             </span>
-            <span className={`mt-1.5 h-[2px] w-10 sm:w-12 rounded-full bg-gradient-to-r ${currentPage.bar} opacity-85`} />
+            <span className={`mt-1 sm:mt-1.5 h-[2px] w-7 sm:w-12 rounded-full bg-gradient-to-r ${currentPage.bar} opacity-85`} />
           </div>
 
-          {/* 3. Bagian Kanan: Toko, ThemeSwitcher, Auth & Workspace Dropdown */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            <Link
-              to="/toko"
-              aria-label="Toko"
-              className={`flex h-10 items-center gap-1.5 rounded-xl border px-3 transition-all text-xs font-semibold ${
-                location.pathname === '/toko' || location.pathname === '/lapak'
-                  ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-300'
-                  : 'border-slate-700/80 bg-slate-900/70 text-slate-200 hover:border-cyan-400/50 hover:text-cyan-300'
-              }`}
-            >
-              <Store size={16} />
-              <span className="hidden sm:inline">Toko</span>
-            </Link>
+          {/* 3. Kanan: Toko (hanya jika belum login), ThemeSwitcher, & Avatar Akun */}
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            {!isAdmin && (
+              <IconHint title="Toko" description="Buka etalase katalog laptop" align="right">
+                <Link
+                  to="/toko"
+                  aria-label="Toko"
+                  className={`flex h-9 items-center gap-1.5 rounded-full px-2.5 sm:px-3 transition-all text-xs font-semibold ${
+                    location.pathname === '/toko' || location.pathname === '/lapak'
+                      ? 'bg-cyan-500/20 text-cyan-300'
+                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Store size={16} />
+                  <span className="hidden sm:inline">Toko</span>
+                </Link>
+              </IconHint>
+            )}
 
-            {/* Kontrol Tema Header (Icon + Dropdown) */}
             <ThemeSwitcher />
 
             {!isAdmin ? (
-              // Tampilan jika BELUM login
-              <Link
-                to="/admin/login"
-                aria-label="Admin Login"
-                className="flex h-10 items-center gap-2 px-3.5 sm:px-4 rounded-xl 
-                           bg-slate-900/80 border border-slate-700/80 text-slate-100 
-                           hover:bg-cyan-500 hover:text-slate-950 hover:border-cyan-400 transition-all text-xs sm:text-sm font-semibold"
-              >
-                <Lock size={16} />
-                <span className="hidden sm:inline">Admin</span>
-              </Link>
-            ) : (
-              // Tampilan jika SUDAH login (DROPDOWN)
-              <div className="relative" ref={dropdownRef}>
-                <button
-                  onClick={() => setIsOpen(!isOpen)}
-                  className="flex h-10 items-center gap-2 px-3.5 sm:px-4 rounded-xl 
-                             bg-cyan-500 text-slate-950 hover:bg-cyan-400 
-                             transition-all duration-300 text-xs sm:text-sm font-bold shadow-lg shadow-cyan-500/20"
+              <IconHint title="Admin Login" description="Masuk ke My Workspace" align="right">
+                <Link
+                  to="/admin/login"
+                  aria-label="Admin Login"
+                  className="flex h-9 items-center gap-1.5 px-2.5 sm:px-3.5 rounded-full 
+                             bg-slate-900 border border-slate-700/80 text-slate-100 
+                             hover:bg-cyan-500 hover:text-slate-950 hover:border-cyan-400 transition-all text-xs font-semibold"
                 >
-                  <LayoutDashboard size={17} />
-                  <span className="hidden md:inline">My Workspace</span>
-                  <ChevronDown size={15} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                </button>
+                  <Lock size={14} />
+                  <span className="hidden sm:inline">Admin</span>
+                </Link>
+              </IconHint>
+            ) : (
+              <div className="relative" ref={accountMenuRef}>
+                <IconHint
+                  title={accountName}
+                  description={userEmail || 'Akun Admin Aktif'}
+                  align="right"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setAccountMenuOpen((prev) => !prev)}
+                    aria-label="Akun Saya"
+                    className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950 font-display text-xs sm:text-sm font-bold ring-2 ring-white/15 hover:ring-cyan-400/60 transition-all"
+                  >
+                    {accountInitial}
+                  </button>
+                </IconHint>
 
-                {/* Dropdown Menu Items */}
-                {isOpen && (
-                  <div className="absolute right-0 mt-3 w-56 rounded-2xl bg-slate-900 border border-white/10 
-                                  shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
-                    <div className="p-2 border-b border-white/5 bg-white/5">
-                      <p className="text-[10px] uppercase tracking-widest text-slate-400 px-3 py-1">Management</p>
+                {accountMenuOpen && (
+                  <div className="absolute right-0 mt-2.5 w-64 rounded-2xl border border-white/10 bg-slate-900/95 p-3 shadow-2xl backdrop-blur-xl">
+                    <div className="flex items-center gap-3 pb-3 border-b border-white/10">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950 font-display text-base font-bold">
+                        {accountInitial}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-slate-100">
+                          {accountName}
+                        </div>
+                        <div className="truncate text-[11px] text-slate-400">
+                          {userEmail || 'Admin Aktif'}
+                        </div>
+                      </div>
                     </div>
 
-                    <Link to="/landing" onClick={() => setIsOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
-                      <UserCircle size={18} className="text-cyan-400" />
-                      Profile
-                    </Link>
-
-                    <Link to="/projects" onClick={() => setIsOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
-                      <FolderKanban size={18} className="text-amber-400" />
-                      Projects & Alat
-                    </Link>
-
-                    <Link to="/assets" onClick={() => setIsOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
-                      <Package size={18} className="text-cyan-400" />
-                      Gudang Aset
-                    </Link>
-
-                    <Link to="/finance" onClick={() => setIsOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
-                      <Wallet size={18} className="text-emerald-400" />
-                      Uang Manager
-                    </Link>
-
-                    <Link to="/admin/dashboard" onClick={() => setIsOpen(false)}
-                      className="flex items-center gap-3 px-4 py-3 text-sm text-slate-200 hover:bg-white/10 transition-colors">
-                      <Laptop size={18} className="text-blue-400" />
-                      Stok Laptop
-                    </Link>
-
                     <button
+                      type="button"
                       onClick={handleLogout}
-                      className="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-400 hover:bg-red-500/10 transition-colors border-t border-white/5">
-                      <LogOut size={18} />
-                      Keluar Akun
+                      className="mt-2 w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition-colors"
+                    >
+                      <LogOut size={15} />
+                      <span>Keluar Akun</span>
                     </button>
                   </div>
                 )}
               </div>
             )}
           </div>
-
         </div>
-      </div>
-    </nav>
+      </nav>
+
+      {/* --- DESKTOP: SEAMLESS LEFT RAIL / SIDEBAR ALA GMAIL (EXPANDED vs MINI ICON RAIL) --- */}
+      {isAdmin && (
+        <aside
+          aria-label="Navigasi My Workspace"
+          className={`hidden md:flex fixed left-0 top-16 bottom-0 z-40 flex-col bg-slate-950 transition-all duration-200 ${
+            dockOpen ? 'w-56 px-3 py-3' : 'w-[72px] px-2 py-3 items-center'
+          }`}
+        >
+          <div className={`flex flex-col gap-1 w-full ${dockOpen ? '' : 'items-center'}`}>
+            {WORKSPACE_ITEMS.map(
+              ({ to, label, shortLabel, description, Icon, color, activePill, activeMini }) => {
+                const isActive =
+                  location.pathname === to || (to === '/toko' && location.pathname === '/lapak');
+
+                if (!dockOpen) {
+                  return (
+                    <IconHint key={to} title={label} description={description} align="left">
+                      <Link
+                        to={to}
+                        aria-label={label}
+                        className={`flex h-11 w-11 items-center justify-center rounded-full transition-all ${
+                          isActive
+                            ? activeMini
+                            : 'text-slate-400 hover:bg-white/10 hover:text-slate-100'
+                        }`}
+                      >
+                        <Icon size={20} className={isActive ? '' : color} />
+                      </Link>
+                    </IconHint>
+                  );
+                }
+
+                return (
+                  <Link
+                    key={to}
+                    to={to}
+                    className={`flex items-center gap-3.5 rounded-full px-4 py-2.5 text-[13px] transition-all ${
+                      isActive
+                        ? activePill
+                        : 'text-slate-300 hover:bg-white/[0.07] hover:text-white'
+                    }`}
+                  >
+                    <Icon size={18} className={`shrink-0 ${isActive ? '' : color}`} />
+                    <span className="truncate">{shortLabel}</span>
+                  </Link>
+                );
+              }
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* --- MOBILE (HP): SEAMLESS DOCKED BOTTOM BAR RAMPING ALA INSTAGRAM / YOUTUBE --- */}
+      {isAdmin && (
+        <nav
+          aria-label="Navigasi Workspace Mobile"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-50 h-11 bg-slate-950 border-t border-slate-800 px-1 flex items-center"
+        >
+          <div className="w-full flex items-center justify-around">
+            {WORKSPACE_ITEMS.map(({ to, label, mobileLabel, description, Icon, color }) => {
+              const isActive =
+                location.pathname === to || (to === '/toko' && location.pathname === '/lapak');
+              return (
+                <IconHint
+                  key={to}
+                  title={label}
+                  description={description}
+                  position="top"
+                  className="flex-1 flex items-center justify-center"
+                >
+                  <Link
+                    to={to}
+                    aria-label={label}
+                    className={`w-full flex flex-col items-center justify-center rounded-lg transition-colors ${
+                      isActive
+                        ? 'text-cyan-300'
+                        : 'text-slate-400 hover:text-slate-100'
+                    }`}
+                  >
+                    <Icon size={17} className={isActive ? 'text-cyan-300' : color} />
+                    <span className="mt-0.5 text-[10px] font-semibold leading-none truncate max-w-full">
+                      {mobileLabel}
+                    </span>
+                  </Link>
+                </IconHint>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+    </>
   );
 };
 

@@ -23,7 +23,6 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import ProductDetailModal from '../components/ProductDetailModal';
 import IconHint from '../components/IconHint';
@@ -238,9 +237,6 @@ const Toko = () => {
           />
         ))}
       </div>
-
-      {/* Unified Header Navbar */}
-      <Navbar logo={settings.logo} />
 
       <main className="relative z-10 mx-auto max-w-7xl px-4 pb-16 pt-24 sm:px-6 lg:px-8">
         {/* =========================================================

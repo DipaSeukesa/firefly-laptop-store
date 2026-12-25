@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../lib/supabase';
 import { useNavigate } from 'react-router-dom';
 import { Plus, ChevronLeft, Package, RefreshCw, Wallet, CheckCircle2, ArrowRight } from 'lucide-react';
-import Navbar from '../components/Navbar';
 
 // Import Komponen Pecahan
 import RealityInsight from '../components/Asset/RealityInsight';
@@ -420,8 +419,6 @@ const Assets = () => {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-32 font-sans selection:bg-cyan-500 selection:text-slate-950 overflow-x-hidden">
-      <Navbar />
-
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24">
         {/* MODERN BENTO HEADER */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6 rounded-3xl border border-slate-800 bg-slate-900/80 p-5 backdrop-blur-xl">

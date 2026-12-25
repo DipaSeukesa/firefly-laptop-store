@@ -18,7 +18,6 @@ import {
   Wrench,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import Navbar from '../components/Navbar';
 import { useTheme } from '../context/ThemeContext';
 
 const MODULE_CATEGORIES = [
@@ -307,9 +306,6 @@ const Home = () => {
           />
         ))}
       </div>
-
-      {/* Unified Navbar */}
-      <Navbar logo={liveMetrics.logo} />
 
       <main className="relative z-10 pt-20">
         {/* =========================================================

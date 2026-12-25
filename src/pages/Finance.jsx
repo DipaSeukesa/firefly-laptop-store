@@ -9,7 +9,6 @@ import TransactionModal from '../components/finance/TransactionModal';
 import TransactionArchive from '../components/finance/TransactionArchive';
 import RealityFinance from '../components/finance/RealityFinance';
 import FinanceCashflowChart from '../components/finance/FinanceCashflowChart';
-import Navbar from '../components/Navbar';
 import { deleteFromCloudinaryByUrl } from '../lib/cloudinary';
 
 const getTodayWitaDate = () =>
@@ -411,8 +410,6 @@ const Finance = () => {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 overflow-x-hidden">
-      <Navbar />
-
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20">
         <FinanceHero
           totalKekayaan={stats.totalKekayaan}

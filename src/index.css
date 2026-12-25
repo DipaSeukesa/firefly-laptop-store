@@ -34,7 +34,7 @@
   }
 
   .firefly-glow {
-    text-shadow: 
+    text-shadow:
       0 0 10px rgba(255, 215, 0, 0.8),
       0 0 20px rgba(255, 215, 0, 0.6),
       0 0 30px rgba(255, 215, 0, 0.4),
@@ -81,12 +81,29 @@
     transform: translateX(5px);
   }
 
-  .stagger-1 { animation-delay: 0.1s; }
-  .stagger-2 { animation-delay: 0.2s; }
-  .stagger-3 { animation-delay: 0.3s; }
-  .stagger-4 { animation-delay: 0.4s; }
-  .stagger-5 { animation-delay: 0.5s; }
-  .stagger-6 { animation-delay: 0.6s; }
+  .stagger-1 {
+    animation-delay: 0.1s;
+  }
+
+  .stagger-2 {
+    animation-delay: 0.2s;
+  }
+
+  .stagger-3 {
+    animation-delay: 0.3s;
+  }
+
+  .stagger-4 {
+    animation-delay: 0.4s;
+  }
+
+  .stagger-5 {
+    animation-delay: 0.5s;
+  }
+
+  .stagger-6 {
+    animation-delay: 0.6s;
+  }
 }
 
 /* Firefly Animation */
@@ -95,33 +112,43 @@
     opacity: 0;
     transform: translate(0, 100vh) translateX(0) scale(0.5);
   }
+
   10% {
     opacity: 1;
   }
+
   20% {
     transform: translate(15vw, 70vh) translateX(20px) scale(0.8);
   }
+
   30% {
     transform: translate(-10vw, 50vh) translateX(-15px) scale(1);
   }
+
   40% {
     transform: translate(20vw, 35vh) translateX(30px) scale(0.9);
   }
+
   50% {
     transform: translate(-15vw, 20vh) translateX(-20px) scale(1.1);
   }
+
   60% {
     transform: translate(25vw, 10vh) translateX(25px) scale(0.7);
   }
+
   70% {
     transform: translate(-20vw, 5vh) translateX(-30px) scale(0.9);
   }
+
   80% {
     transform: translate(10vw, -5vh) translateX(15px) scale(1);
   }
+
   90% {
     opacity: 1;
   }
+
   100% {
     opacity: 0;
     transform: translate(0, -20vh) translateX(0) scale(0.5);
@@ -134,7 +161,7 @@
   height: 6px;
   border-radius: 50%;
   background: radial-gradient(circle, #ffd700 0%, #ffed4e 30%, transparent 70%);
-  box-shadow: 
+  box-shadow:
     0 0 10px #ffd700,
     0 0 20px #ffd700,
     0 0 30px #ffed4e,
@@ -414,4 +441,20 @@ html {
 
 [data-theme="light"] .firefly {
   opacity: 0.25 !important;
+}
+
+@media (min-width: 768px) {
+  body {
+    transition: padding-left 0.25s ease;
+    transition: padding-left 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  body.has-workspace-sidebar {
+    padding-left: 13rem;
+    padding-left: 14rem;
+  }
+
+  body.has-workspace-sidebar-mini {
+    padding-left: 4.5rem;
+  }
 }
