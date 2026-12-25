@@ -33,17 +33,6 @@ const WORKSPACE_ITEMS = [
     activeMini: 'bg-cyan-500/25 text-cyan-300',
   },
   {
-    to: '/landing',
-    label: 'Profile',
-    shortLabel: 'Profile',
-    mobileLabel: 'Profile',
-    description: 'Profil & standar uji Reality Lab',
-    Icon: UserCircle,
-    color: 'text-sky-400',
-    activePill: 'bg-sky-500/20 text-sky-200 font-bold',
-    activeMini: 'bg-sky-500/25 text-sky-300',
-  },
-  {
     to: '/projects',
     label: 'Projects & Alat',
     shortLabel: 'Projects',
@@ -75,6 +64,17 @@ const WORKSPACE_ITEMS = [
     color: 'text-emerald-400',
     activePill: 'bg-emerald-500/20 text-emerald-200 font-bold',
     activeMini: 'bg-emerald-500/25 text-emerald-300',
+  },
+  {
+    to: '/landing',
+    label: 'Profile',
+    shortLabel: 'Profile',
+    mobileLabel: 'Profile',
+    description: 'Profil & standar uji Reality Lab',
+    Icon: UserCircle,
+    color: 'text-sky-400',
+    activePill: 'bg-sky-500/20 text-sky-200 font-bold',
+    activeMini: 'bg-sky-500/25 text-sky-300',
   },
 ];
 
@@ -384,11 +384,11 @@ const Navbar = ({ logo = DEFAULT_STORE_LOGO }) => {
         </aside>
       )}
 
-      {/* --- MOBILE (HP): SEAMLESS DOCKED BOTTOM BAR RAMPING ALA INSTAGRAM / YOUTUBE --- */}
+      {/* --- MOBILE (HP): SEAMLESS DOCKED BOTTOM BAR RAMPING ALA INSTAGRAM --- */}
       {isAdmin && (
         <nav
           aria-label="Navigasi Workspace Mobile"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-50 h-11 bg-slate-950 border-t border-slate-800 px-1 flex items-center"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-50 min-h-[44px] bg-slate-950 border-t border-slate-800 px-1.5 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] flex items-center"
         >
           <div className="w-full flex items-center justify-around">
             {WORKSPACE_ITEMS.map(({ to, label, mobileLabel, description, Icon, color }) => {
@@ -405,9 +405,9 @@ const Navbar = ({ logo = DEFAULT_STORE_LOGO }) => {
                   <Link
                     to={to}
                     aria-label={label}
-                    className={`w-full flex flex-col items-center justify-center rounded-lg transition-colors ${
+                    className={`inline-flex flex-col items-center justify-center rounded-full px-3 py-0.5 transition-all ${
                       isActive
-                        ? 'text-cyan-300'
+                        ? 'bg-slate-800 text-white'
                         : 'text-slate-400 hover:text-slate-100'
                     }`}
                   >

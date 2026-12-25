@@ -23,6 +23,12 @@ export const ThemeProvider = ({ children }) => {
     root.setAttribute('data-theme', theme);
     root.classList.remove('theme-recommended', 'theme-dark', 'theme-light');
     root.classList.add(`theme-${theme}`);
+    root.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', theme === 'light' ? '#f8fafc' : '#020617');
+    }
 
     try {
       localStorage.setItem(STORAGE_KEY, theme);
