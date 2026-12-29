@@ -70,7 +70,13 @@ const DailySummaryHeader = ({
             const isSelectedSub = activeSub === subName;
             const dailyLimit = Number(dailyBudget?.dailyLimit) || 100000;
             const allocPct = Number(dailyBudget?.allocations?.[subName]) || 15;
-            const subLimitRp = Math.max(1, Math.round((dailyLimit * allocPct) / 100));
+            const savedRp = dailyBudget?.rpLimits?.[subName];
+            const subLimitRp = Math.max(
+              1,
+              savedRp !== undefined && savedRp !== null
+                ? Math.round(Number(savedRp) || 0) || 1
+                : Math.round((dailyLimit * allocPct) / 100)
+            );
             const usedPct = Math.round((Number(subTotal || 0) / subLimitRp) * 100);
 
             return (

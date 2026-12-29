@@ -25,9 +25,18 @@ export const ThemeProvider = ({ children }) => {
     root.classList.add(`theme-${theme}`);
     root.style.colorScheme = theme === 'light' ? 'light' : 'dark';
 
+    const themeColorMap = {
+      light: '#f8fafc',
+      dark: '#09090b',
+      recommended: '#020617',
+    };
+    const nextColor = themeColorMap[theme] || '#020617';
+    root.style.backgroundColor = nextColor;
+    document.body.style.backgroundColor = nextColor;
+
     const themeColorMeta = document.querySelector('meta[name="theme-color"]');
     if (themeColorMeta) {
-      themeColorMeta.setAttribute('content', theme === 'light' ? '#f8fafc' : '#020617');
+      themeColorMeta.setAttribute('content', nextColor);
     }
 
     try {

@@ -77,6 +77,10 @@ const callGeminiWithRotation = async (
   }
   const requestBody = {
     contents: [{ parts }],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      temperature: 0.2,
+    },
   };
 
   let lastError = null;
@@ -465,213 +469,222 @@ export const initSpeechRecognition = ({ onResult, onStatusChange, onError }) => 
  * Menganalisis ucapan teknisi / teks input (Mendukung Batch Multi-Item Sekaligus)
  * Menghasilkan data aset terstruktur, estimasi harga modal pasaran ID, target jual ~25%, dan spesifikasi lengkap
  */
-export const parseAssetWithGemini = async (inputPrompt) => {
-  console.log('%c🚀 [Gemini AI] Memulai analisis teks input:', 'color: #06b6d4; font-weight: bold;', inputPrompt);
-
-  if (!GEMINI_API_KEY) {
-    console.error('❌ [Gemini AI] Kunci VITE_GEMINI_API_KEY kosong di .env');
-    throw new Error('VITE_GEMINI_API_KEY belum dikonfigurasi di file .env');
+export const computeMissingAssetFields = (item = {}) => {
+  const missing = [];
+  if (!item.nama_barang || !String(item.nama_barang).trim()) {
+    missing.push({
+      field: 'nama_barang',
+      question: 'Apa nama barang / aset ini?',
+      type: 'text',
+    });
   }
+  if (!item.kategori_barang || !String(item.kategori_barang).trim()) {
+    missing.push({
+      field: 'kategori_barang',
+      question: 'Masuk ke kategori barang apa?',
+      type: 'kategori_barang',
+    });
+  }
+  if (!item.harga_modal || Number(item.harga_modal) <= 0) {
+    missing.push({
+      field: 'harga_modal',
+      question: 'Berapa harga modal per unit (Rp)?',
+      type: 'number',
+    });
+  }
+  if (Number(item.kategori_layer) === 1 && (!item.harga_jual_target || Number(item.harga_jual_target) <= 0)) {
+    missing.push({
+      field: 'harga_jual_target',
+      question: 'Berapa target harga jual laptop ini (Rp)?',
+      type: 'number',
+    });
+  }
+  const loc = String(item.lokasi_penyimpanan || '').trim();
+  const isOnlyLevel1 = /^(RK[1-3]|MJ[1-3])$/i.test(loc);
+  if (!loc) {
+    missing.push({
+      field: 'lokasi_penyimpanan',
+      question: 'Disimpan di mana? (Pilih Rak/Meja, Wadah/Box, dan Cup jika ada)',
+      type: 'lokasi',
+    });
+  } else if (isOnlyLevel1 && !item._locationConfirmed) {
+    missing.push({
+      field: 'lokasi_penyimpanan',
+      question: `Lokasi "${loc}" belum lengkap: pakai Box/Wadah nomor berapa & apakah ada Cup kecil? (Atau klik Langsung di ${loc})`,
+      type: 'lokasi',
+      prefillRak: loc.toUpperCase(),
+    });
+  }
+  return missing;
+};
 
-  const systemInstruction = `
+const buildAssetRulesPrompt = (todayStr) => `
 Kamu adalah Sistem Intelijen Inventaris untuk Firefly Laptop Store & Reality Lab.
-Tugasmu adalah menganalisis teks input (hasil ucapan teknisi / voice to text / ketikan perintah).
-Teknisi dapat menyebutkan SATU BARANG atau BEBERAPA BARANG SEKALIGUS dalam satu kalimat ucapan (Multi-Item Batch).
-Contoh input multi-item: "tambahkan adaptop acer adp-65 jhbb dan toshiba sadp-75PBB pada rak 2".
+Hari ini tanggal: ${todayStr} (format YYYY-MM-DD).
+Tugasmu adalah menganalisis input teknisi (teks/suara atau foto barang/nota) untuk registrasi aset yang sudah ada (sumber_perolehan: "input_awal").
+Teknisi dapat menyebutkan SATU BARANG atau BEBERAPA BARANG SEKALIGUS (Multi-Item Batch).
 
 PANDUAN EKSTRAKSI BATCH & INTELIJEN:
 1. DETEKSI MULTI-ITEM:
-   - Jika teks menyebut lebih dari 1 barang (misal dipisahkan kata "dan", "serta", koma, atau baris baru), pisahkan menjadi masing-masing item terpisah di array 'items'.
-   - Jika hanya 1 barang yang disebut, array 'items' tetap berisi 1 objek.
-
+   - Jika menyebut lebih dari 1 barang (dipisahkan "dan", koma, baris baru, atau daftar item di nota), pisahkan menjadi objek terpisah di array 'items'.
 2. PEMBERSIHAN NAMA BARANG:
-   - Bersihkan kata awalan instruksi seperti "TAMBAHKAN STOK", "INPUT", "*", "MASUKKAN", "tambahkan", dll.
-   - Ambil nama barang resmi dan lengkap beserta varian/daya. Contoh:
-     * "Adaptor Acer 65W ADP-65JH BB"
-     * "Adaptor Toshiba 75W SADP-75PB B"
-
-3. ESTIMASI HARGA MODAL PASARAN E-COMMERCE INDONESIA (TOKOPEDIA / SHOPEE):
-   - Jika teknisi TIDAK menyebutkan harga modal:
-     * Estimasi harga modal pasaran rata-rata barang tersebut di e-commerce Indonesia (Tokopedia, Shopee, Bukalapak) untuk kondisi barang tersebut (Bagus / Bekas Normal / Original OEM).
-     * Contoh: Adaptor Acer 65W / Toshiba 75W bekas normal berkisar Rp 90.000 - Rp 120.000. Masukkan angka integer wajar (misal: 95000, 105000).
-   - Jika teknisi MENYEBUTKAN harga modal (misal "modal 80rb"): gunakan angka tersebut.
-
-4. ESTIMASI HARGA JUAL TARGET (MARGIN KEUNTUNGAN ~25%):
-   - Jika teknisi TIDAK menyebutkan harga jual target:
-     * Hitung harga jual target dengan menambahkan margin keuntungan kira-kira 25% di atas harga modal.
-     * Bulatkan ke kelipatan Rp 5.000 terdekat (contoh: modal 95.000 -> target jual 120.000; modal 105.000 -> target jual 130.000).
-   - Jika teknisi MENYEBUTKAN harga jual target: gunakan angka yang disebutkan.
-
-5. SPESIFIKASI TEKNIS MENDALAM:
-   - Jika CHARGER / ADAPTOR: cari spesifikasi riil part number tersebut:
-     * brand (e.g. Acer, Toshiba, Lenovo, Asus, Dell, HP)
-     * part_number (e.g. ADP-65JH BB, SADP-75PB B)
-     * daya (e.g. "65W", "75W", "90W")
-     * output_voltase (e.g. "19V", "20V")
-     * output_ampere (e.g. "3.42A", "3.95A", "4.5A")
-     * tipe_jack (e.g. "DC 5.5 x 1.7 mm (Ujung Biru)", "DC 5.5 x 2.5 mm", "Slim Tip Kotak Kuning")
-     * kompatibilitas (seri laptop kompatibel)
-   - Jika SENSOR / MIKROKONTROLER / IC:
-     * voltase_kerja (e.g. "3.3V - 5V"), antarmuka (e.g. "I2C", "SPI"), fungsi_utama
-   - Masukkan ke objek JSON 'spesifikasi'.
-
-6. KATEGORI & LAYER:
-   - Layer 1: Laptop dagangan, unit siap jual.
-   - Layer 2: Komponen, charger, adaptor, sensor, modul, sparepart.
-   - Layer 3: Tools, obeng, timah, solder, alat ukur.
-
-7. LOKASI PENYIMPANAN:
-   - Jika teks menyebut lokasi (misal "rak 2" atau "rk2"), seluruh item yang dimaksud diarahkan ke kode lokasi reality lab: "RK2-BX1" (atau sesuai input teknisi).
-
-8. ATURAN CHECK CONSTRAINT SUPABASE (WAJIB TEPAT):
-   - 'kondisi' HANYA BOLEH: 'Bagus' | 'Rusak' | 'Butuh Servis' | 'Suku Cadang' (Default: 'Bagus').
-   - 'status_barang' HANYA BOLEH: 'Tersedia' | 'Servis' | 'Digunakan' | 'Habis' (Default: 'Tersedia').
-   - 'qty': Angka integer (misal jika ada "1", isi 1).
-   - 'harga_modal': number (angka integer rupiah).
-   - 'harga_jual_target': number (angka integer rupiah).
-
-9. CATATAN TEKNIS LENGKAP:
-   - Rangkum estimasi harga pasaran e-commerce, target margin 25%, dan spesifikasi teknis unit.
-
-10. CARI LINK FOTO PRODUK ASLI DARI INTERNET SELUAS-LUASNYA (REAL IMAGE URL):
-   - Cari dan sertakan URL link gambar produk asli dari internet seluas-luasnya (bebas dari situs web mana pun: Google Images, web resmi pabrikan/brand, web distributor, blog review, e-commerce Tokopedia/Shopee/Amazon/Bukalapak, Wikimedia, atau direct image CDN).
-   - Yang penting adalah gambar yang representatif dari barang/seri tersebut (tidak dibatasi toko e-commerce tertentu, gambar apa pun yang cocok dari web dipersilakan).
-   - Pastikan berupa direct image URL (diawali https:// dan sebaiknya berakhiran .jpg, .jpeg, .png, .webp atau URL CDN gambar).
-   - Masukkan ke field 'foto_url'. Jika sama sekali tidak menemukan link, isi dengan null.
+   - Bersihkan kata awalan ("TAMBAHKAN", "INPUT", "BELI", dll). Ambil nama barang resmi dan lengkap beserta varian/daya.
+3. HARGA MODAL & TARGET JUAL (+25% & REFERENSI E-COMMERCE):
+   - Jika harga modal disebutkan, pakai angka integer tersebut (harga satuan). Jika tidak disebutkan, cari estimasi harga modal pasaran wajar di e-commerce Indonesia (Tokopedia/Shopee) sesuai barang tersebut.
+   - Untuk 'harga_jual_target' (khusus Layer 1 & 2): jika tidak disebutkan oleh pengguna, hitung otomatis = harga_modal * 1.25 (margin +25%, bulatkan ke kelipatan Rp 1.000 terdekat) dan set "ai_harga_jual_suggested": true. Jika harga jual sudah disebutkan pengguna, set "ai_harga_jual_suggested": false.
+4. KATEGORI, LAYER & SATUAN:
+   - 'kategori_layer': 1 = Laptop Dagangan, 2 = Komponen / Sparepart / Bahan Servis / Charger / Enclosure / Aksesoris, 3 = Alat Kerja / Tools.
+   - 'kategori_barang': contoh "Laptop Second", "Charger & Adaptor", "Sparepart", "Enclosure & Casing", "Bahan Servis", "Sensor", "Modul", "Alat Kerja", "Suku Cadang".
+   - 'satuan': "pcs" | "unit" | "set" | "ml" | "gram" | "meter" | "roll" (default "pcs", atau "unit" untuk laptop).
+5. LOKASI PENYIMPANAN 3 TINGKAT (DILARANG MENGARANG!):
+   - Sistem penyimpanan Reality Lab memiliki 3 tingkat:
+     1) Rak / Meja: RK1 (Rak Kaca 1), RK2 (Rak Kaca 2), RK3 (Rak Gudang), MJ1-MJ3 (Meja).
+     2) Wadah Induk + Nomor: BX1..BX30 (Donat), TB1..TB5 (Toolbox), TW1.. (Box 500ml).
+     3) Cup Kecil + Nomor: CA1.., CB1.. (opsional).
+   - ATURAN KETAT: JANGAN PERNAH mengarang nomor box/wadah atau cup jika tidak disebutkan oleh pengguna!
+     * Jika pengguna hanya menyebut "rak kaca 1" / "rak 1" tanpa menyebut box/cup, isi "lokasi_penyimpanan": "RK1" (hanya kode raknya saja) agar sistem menanyakan box/cup-nya.
+     * Jika pengguna sama sekali tidak menyebut lokasi, isi "lokasi_penyimpanan": "".
+     * Hanya isi format lengkap (mis. "RK1-BX2-CA1") jika pengguna benar-benar menyebutkannya.
+6. ATURAN CHECK CONSTRAINT SUPABASE & JSON VALID:
+   - 'kondisi': 'Bagus' | 'Rusak' | 'Butuh Servis' | 'Suku Cadang' (Default: 'Bagus').
+   - 'status_barang': 'Tersedia' | 'Servis' | 'Digunakan' | 'Habis' (Default: 'Tersedia').
+   - 'qty': integer >= 1.
+   - 'tanggal_masuk': YYYY-MM-DD (default ${todayStr}).
+   - 'sumber_perolehan': "input_awal".
+   - JANGAN menulis tanda kutip ganda (") di dalam teks nilai (contoh: tulis "2.5 inch", JANGAN tulis "2.5\"").
+7. SPESIFIKASI TEKNIS PROAKTIF:
+   - Secara proaktif lengkapi objek 'spesifikasi' berdasarkan pengetahuan teknis barang (brand, ukuran, antarmuka, part_number, daya, kompatibilitas, warna, material, dll.) meskipun pengguna tidak menyebutkannya lengkap, lalu set "ai_spek_suggested": true.
+8. KODE UNIT:
+   - Jangan isi kode_unit berdasarkan lokasi; biarkan "" (kosong) agar sistem menghasilkan kode unik anti-bentrok.
 
 KEMBALIKAN HANYA OBJEK JSON MURNI TANPA BACKTICK MARKDOWN:
 {
-  "total_items": 2,
+  "total_items": 1,
   "items": [
     {
       "nama_barang": "Adaptor Acer 65W ADP-65JH BB",
-      "foto_url": "https://images.tokopedia.net/img/cache/700/VqbcmM/2023/11/30/3280ea5e-714c-4dfd-a900-34fcd2ea650e.jpg.webp",
       "kategori_layer": 2,
       "kategori_barang": "Charger & Adaptor",
       "kondisi": "Bagus",
       "status_barang": "Tersedia",
       "qty": 1,
+      "satuan": "pcs",
       "harga_modal": 95000,
       "harga_jual_target": 120000,
       "lokasi_penyimpanan": "RK2-BX1",
       "kode_unit": "SN-ACR-65W",
+      "tanggal_masuk": "${todayStr}",
+      "sumber_perolehan": "input_awal",
       "spesifikasi": {
         "brand": "Acer",
         "part_number": "ADP-65JH BB",
-        "daya": "65W",
-        "output_voltase": "19V",
-        "output_ampere": "3.42A",
-        "tipe_jack": "DC 5.5 x 1.7 mm (Ujung Biru)",
-        "kompatibilitas": "Acer Aspire Series, TravelMate Series"
+        "daya": "65W"
       },
-      "catatan_teknis": "Estimasi modal pasaran e-commerce Rp 95.000. Target jual Rp 120.000 (margin ~25%). Original Acer 65W 19V 3.42A."
+      "catatan_teknis": "Ringkasan teknis singkat"
     }
   ]
 }
 `;
 
-  const requestBody = {
-    contents: [
-      {
-        parts: [
-          { text: `${systemInstruction}\n\nInput Teknisi:\n"${inputPrompt}"` }
-        ]
-      }
-    ]
-  };
-
-  // Hitung timeout dinamis berdasarkan banyaknya baris / item
-  const lineCount = (inputPrompt.match(/\n/g) || []).length + 1;
-  // Minimal 35 detik, tambah 2.5 detik per baris teks, maksimal 90 detik
-  const timeoutMs = Math.min(Math.max(35000, lineCount * 2500), 90000);
-
-  // Model prioritas: gemini-3.5-flash-lite (tercepat) disusul gemini-3.5-flash
-  const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
-  let lastError = null;
-
-  for (const model of models) {
-    try {
-      console.log(`🤖 [Gemini AI] Mengirim request ke model: ${model} (Timeout: ${timeoutMs / 1000}s untuk ${lineCount} baris)...`);
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(requestBody),
-          signal: controller.signal
-        }
-      );
-      clearTimeout(timeoutId);
-
-      console.log(`📡 [Gemini AI] Response status [${model}]:`, response.status);
-      const data = await response.json();
-
-      if (data.error) {
-        console.warn(`⚠️ [Gemini AI] Error dari model ${model}:`, data.error.message);
-        lastError = new Error(data.error.message);
-        continue;
-      }
-
-      const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!textResponse) {
-        throw new Error('Respon Gemini kosong.');
-      }
-
-      console.log('📄 [Gemini AI] Respon mentah diterima (panjang teks:', textResponse.length, 'karakter)');
-
-      // Ekstraksi blok JSON yang kokoh (menghindari teks percakapan intro/outro dari AI)
-      let jsonStr = textResponse;
-      const jsonBlockMatch = textResponse.match(/```json\s*([\s\S]*?)\s*```/i);
-      if (jsonBlockMatch) {
-        jsonStr = jsonBlockMatch[1];
-      } else {
-        const objectMatch = textResponse.match(/\{[\s\S]*\}/);
-        const arrayMatch = textResponse.match(/\[\s*\{[\s\S]*\}\s*\]/);
-        if (objectMatch) jsonStr = objectMatch[0];
-        else if (arrayMatch) jsonStr = arrayMatch[0];
-      }
-
-      const parsed = JSON.parse(jsonStr.trim());
-      
-      // Standarisasi output: pastikan array items selalu ada (baik outputnya langsung array atau { items: [...] })
-      let items = [];
-      if (Array.isArray(parsed)) {
-        items = parsed;
-      } else if (Array.isArray(parsed.items)) {
-        items = parsed.items;
-      } else if (parsed.nama_barang) {
-        items = [parsed];
-      }
-
-      const result = {
-        total_items: items.length,
-        items: items,
-        // Spread item pertama untuk backward compatibility jika pemanggil membaca .nama_barang langsung
-        ...(items[0] || {})
-      };
-
-      console.log(`%c✅ [Gemini AI] Sukses parse ${items.length} item:`, 'color: #10b981; font-weight: bold;', result);
-      console.table(items.map(it => ({
-        Nama: it.nama_barang,
-        Qty: it.qty,
-        Modal: it.harga_modal,
-        TargetJual: it.harga_jual_target,
-        Lokasi: it.lokasi_penyimpanan,
-        Spek: it.spesifikasi ? Object.entries(it.spesifikasi).map(([k,v]) => `${k}:${v}`).join(', ') : ''
-      })));
-
-      return result;
-    } catch (err) {
-      console.warn(`⚠️ [Gemini AI] Gagal pada model ${model}:`, err.message);
-      lastError = err;
-    }
+const safeParseAIJson = (textResponse = '') => {
+  let jsonStr = String(textResponse || '');
+  const jsonBlockMatch = jsonStr.match(/```json\s*([\s\S]*?)\s*```/i);
+  if (jsonBlockMatch) {
+    jsonStr = jsonBlockMatch[1];
+  } else {
+    const objectMatch = jsonStr.match(/\{[\s\S]*\}/);
+    const arrayMatch = jsonStr.match(/\[\s*\{[\s\S]*\}\s*\]/);
+    if (objectMatch) jsonStr = objectMatch[0];
+    else if (arrayMatch) jsonStr = arrayMatch[0];
   }
 
-  console.error('❌ [Gemini AI] Semua model gagal:', lastError);
-  throw lastError || new Error('Gagal menghubungi Gemini AI.');
+  const cleaned = jsonStr.trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    // Perbaiki koma berlebih sebelum } atau ] serta newline mentah di dalam string
+    const repaired = cleaned
+      .replace(/,\s*([}\]])/g, '$1')
+      .replace(/\r?\n/g, ' ');
+    return JSON.parse(repaired);
+  }
+};
+
+const normalizeAssetAIResponse = (textResponse, provider) => {
+  const parsed = safeParseAIJson(textResponse);
+  let rawItems = [];
+  if (Array.isArray(parsed)) rawItems = parsed;
+  else if (Array.isArray(parsed.items)) rawItems = parsed.items;
+  else if (parsed.nama_barang) rawItems = [parsed];
+
+  const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+  const items = rawItems.map((it) => {
+    const modal = Number(it.harga_modal) || 0;
+    const rawTarget = Number(it.harga_jual_target) || 0;
+    const layer = Number(it.kategori_layer) || 2;
+    const autoTarget =
+      rawTarget > 0
+        ? rawTarget
+        : modal > 0 && (layer === 1 || layer === 2)
+        ? Math.round((modal * 1.25) / 1000) * 1000
+        : 0;
+
+    const normalized = {
+      nama_barang: it.nama_barang || '',
+      foto_url: it.foto_url || null,
+      kategori_layer: layer,
+      kategori_barang: it.kategori_barang || '',
+      kondisi: it.kondisi || 'Bagus',
+      status_barang: it.status_barang || 'Tersedia',
+      qty: Math.max(1, Number(it.qty) || 1),
+      satuan: it.satuan || (layer === 1 ? 'unit' : 'pcs'),
+      harga_modal: modal,
+      harga_jual_target: autoTarget,
+      lokasi_penyimpanan: it.lokasi_penyimpanan || '',
+      kode_unit: it.kode_unit || '',
+      tanggal_masuk: it.tanggal_masuk || todayStr,
+      sumber_perolehan: it.sumber_perolehan || 'input_awal',
+      min_stok: Number(it.min_stok) || 0,
+      spesifikasi: it.spesifikasi || {},
+      catatan_teknis: it.catatan_teknis || '',
+      _aiHargaJualSuggested:
+        Boolean(it.ai_harga_jual_suggested) || (rawTarget <= 0 && autoTarget > 0),
+      _aiSpekSuggested:
+        Boolean(it.ai_spek_suggested) ||
+        (it.spesifikasi && Object.keys(it.spesifikasi).length > 0),
+    };
+    return {
+      ...normalized,
+      missingFields: computeMissingAssetFields(normalized),
+    };
+  });
+
+  return {
+    total_items: items.length,
+    items,
+    provider,
+    ...(items[0] || {}),
+  };
+};
+
+export const parseAssetWithGemini = async (inputPrompt, options = {}) => {
+  const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+  const prompt = `${buildAssetRulesPrompt(todayStr)}\n\nInput Teknisi:\n"${inputPrompt}"`;
+  const lineCount = (inputPrompt.match(/\n/g) || []).length + 1;
+  const timeoutMs = Math.min(Math.max(35000, lineCount * 2500), 90000);
+
+  const { text, provider } = await callGeminiWithRotation(prompt, timeoutMs, null, options);
+  return normalizeAssetAIResponse(text, provider);
+};
+
+export const parseAssetReceiptWithGemini = async (imageData, inputPrompt = '', options = {}) => {
+  const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+  const prompt = `${buildAssetRulesPrompt(todayStr)}
+Analisa gambar barang atau nota pembelian berikut ini dan ekstrak menjadi item aset terstruktur.
+${inputPrompt ? `Catatan tambahan teknisi: "${inputPrompt}"` : ''}`;
+
+  const { text, provider } = await callGeminiWithRotation(prompt, 45000, imageData, options);
+  return normalizeAssetAIResponse(text, provider);
 };
 
 /**
@@ -841,8 +854,8 @@ const normalizeFinanceAIList = (parsed, fallbackDesc, wallets, provider, todaySt
   const rawList = Array.isArray(parsed?.items)
     ? parsed.items
     : Array.isArray(parsed)
-    ? parsed
-    : [parsed || {}];
+      ? parsed
+      : [parsed || {}];
 
   const items = rawList.map((entry) =>
     normalizeSingleFinanceItem(entry, fallbackDesc, wallets, todayStr)

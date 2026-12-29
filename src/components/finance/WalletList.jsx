@@ -62,14 +62,14 @@ const WalletList = ({
   };
 
   return (
-    <div className="mb-6 rounded-3xl border border-slate-800 bg-slate-900/80 p-5 backdrop-blur-xl">
+    <div className="mb-4 sm:mb-6 rounded-2xl sm:rounded-3xl border border-slate-800 bg-slate-900/80 p-3.5 sm:p-5 backdrop-blur-xl">
       {/* HEADER SECTION */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-display text-sm sm:text-base font-bold flex items-center gap-2 text-slate-100">
-          <Landmark size={18} className="text-cyan-400" />
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <h3 className="font-display text-xs sm:text-base font-bold flex items-center gap-2 text-slate-100">
+          <Landmark size={16} className="text-cyan-400" />
           Dompet & Akun ({wallets.length})
         </h3>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {setShowBalances && (
             <IconHint
               title={showBalances ? 'Sensor Saldo' : 'Lihat Saldo'}
@@ -80,9 +80,9 @@ const WalletList = ({
                 type="button"
                 onClick={() => setShowBalances((prev) => !prev)}
                 aria-label={showBalances ? 'Sensor saldo dompet' : 'Lihat saldo dompet'}
-                className="flex min-h-[38px] w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/75 text-slate-300 hover:border-cyan-400 hover:text-cyan-300 transition-colors"
+                className="flex h-8 w-8 sm:min-h-[38px] sm:w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/75 text-slate-300 hover:border-cyan-400 hover:text-cyan-300 transition-colors"
               >
-                {showBalances ? <EyeOff size={15} /> : <Eye size={15} />}
+                {showBalances ? <EyeOff size={14} /> : <Eye size={14} />}
               </button>
             </IconHint>
           )}
@@ -96,10 +96,10 @@ const WalletList = ({
                 type="button"
                 disabled={syncing}
                 onClick={handleSync}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-colors disabled:opacity-50"
+                className="inline-flex h-8 sm:min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-2.5 sm:px-3.5 py-1 text-[11px] sm:text-xs font-bold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-colors disabled:opacity-50"
               >
-                <RefreshCw size={13} className={syncing ? 'animate-spin' : ''} />
-                <span>{syncDone ? 'Tersinkron' : syncing ? 'Menyinkronkan...' : 'Sinkronkan'}</span>
+                <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} />
+                <span>{syncDone ? 'Tersinkron' : syncing ? 'Sinkron...' : 'Sinkronkan'}</span>
               </button>
             </IconHint>
           )}
@@ -111,17 +111,17 @@ const WalletList = ({
             <button
               type="button"
               onClick={() => setShowWalletList(!showWalletList)}
-              className="min-h-[38px] text-xs font-bold bg-slate-950/75 text-cyan-400 px-4 py-1.5 rounded-xl border border-slate-700 hover:border-cyan-500/50 transition-colors"
+              className="h-8 sm:min-h-[38px] text-[11px] sm:text-xs font-bold bg-slate-950/75 text-cyan-400 px-3 sm:px-4 py-1 rounded-xl border border-slate-700 hover:border-cyan-500/50 transition-colors"
             >
-              {showWalletList ? 'Sembunyikan' : `Tampilkan ${wallets.length} Dompet`}
+              {showWalletList ? 'Tutup' : `Lihat (${wallets.length})`}
             </button>
           </IconHint>
         </div>
       </div>
 
-      {/* GRID LIST */}
+      {/* MOBILE: 1 BARIS HORIZONTAL SCROLL | DESKTOP: GRID */}
       {showWalletList && (
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        <div className="mt-3 sm:mt-4 flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 sm:grid sm:grid-cols-2 xl:grid-cols-3 sm:gap-3.5 sm:overflow-visible sm:pb-0">
           {wallets.map((w) => {
             const isEditing = editingWalletId === w.id;
             const bal = Number(w.balance) || 0;
@@ -131,18 +131,18 @@ const WalletList = ({
             return (
               <div
                 key={w.id}
-                className="bg-slate-950/75 border border-slate-800 p-4 rounded-2xl hover:border-cyan-500/45 transition-all flex flex-col justify-between"
+                className="w-[162px] shrink-0 snap-start sm:w-auto bg-slate-950/75 border border-slate-800 p-2.5 sm:p-4 rounded-xl sm:rounded-2xl hover:border-cyan-500/45 transition-all flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <WalletLogo name={w.name} className="h-10 w-10" />
+                  <div className="flex items-start justify-between gap-1.5 sm:gap-2.5">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                      <WalletLogo name={w.name} className="h-7 w-7 sm:h-10 sm:w-10 shrink-0" />
                       <div className="min-w-0">
-                        <p className="font-display text-sm font-bold text-slate-100 truncate">
+                        <p className="font-display text-xs sm:text-sm font-bold text-slate-100 truncate">
                           {w.name}
                         </p>
-                        <p className="font-mono text-[11px] text-slate-400 truncate">
-                          {w.account_number || 'Akun Internal'}
+                        <p className="font-mono text-[10px] sm:text-[11px] text-slate-400 truncate">
+                          {w.account_number || 'Internal'}
                         </p>
                       </div>
                     </div>
@@ -156,10 +156,10 @@ const WalletList = ({
                         <button
                           type="button"
                           onClick={() => startAdjust(w)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:border-cyan-400 hover:text-cyan-300 transition-colors"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-300 hover:border-cyan-400 hover:text-cyan-300 transition-colors"
                         >
-                          <SlidersHorizontal size={12} />
-                          <span>Atur</span>
+                          <SlidersHorizontal size={11} />
+                          <span className="hidden sm:inline">Atur</span>
                         </button>
                       </IconHint>
                     )}
@@ -167,7 +167,7 @@ const WalletList = ({
 
                   {!isEditing ? (
                     <p
-                      className={`font-mono text-xl font-bold mt-3 ${
+                      className={`font-mono text-xs sm:text-xl font-bold mt-2 sm:mt-3 truncate ${
                         bal < 0 && showBalances ? 'text-rose-400' : 'text-slate-50'
                       }`}
                     >

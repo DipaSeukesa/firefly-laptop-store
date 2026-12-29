@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../lib/supabase';
 import { useNavigate } from 'react-router-dom';
-import { Plus, ChevronLeft, Package, RefreshCw, Wallet, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Plus, RefreshCw, Wallet, CheckCircle2, ArrowRight } from 'lucide-react';
 
 // Import Komponen Pecahan
 import RealityInsight from '../components/Asset/RealityInsight';
 import AssetStats from '../components/Asset/AssetStats';
 import AssetModal from '../components/Asset/AssetModal';
-import RealityMap from '../components/Asset/RealityMap'; 
 import AssetFiltersAndList from '../components/Asset/AssetFiltersAndList';
 import { getAssetPhoto } from '../components/Asset/AssetCard';
 
@@ -30,7 +29,10 @@ const Assets = () => {
     nama_barang: '', kategori_layer: 1, kondisi: 'Bagus',
     harga_modal: 0, harga_jual_target: 0, status_barang: 'Tersedia',
     lokasi_penyimpanan: '', catatan_teknis: '', kode_unit: '',
-    qty: 1, kategori_barang: '',
+    qty: 1, satuan: 'pcs', kategori_barang: '',
+    tanggal_masuk: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date()),
+    sumber_perolehan: 'input_awal',
+    min_stok: 0,
     foto_url: '',
     spesifikasi: {} // Kolom JSONB fleksibel untuk spek teknis
   };
@@ -211,6 +213,10 @@ const Assets = () => {
       spesifikasi: sourceData.spesifikasi || {}
     };
     delete finalData._incrementExistingId;
+    delete finalData.missingFields;
+    delete finalData._aiHargaJualSuggested;
+    delete finalData._aiSpekSuggested;
+    delete finalData._locationConfirmed;
 
     console.log('%c💾 [Assets] Menyimpan aset ke Supabase...', 'color: #06b6d4; font-weight: bold;', finalData);
 
@@ -242,6 +248,10 @@ const Assets = () => {
       };
       delete fallbackPayload.spesifikasi;
       delete fallbackPayload.foto_url;
+      delete fallbackPayload.satuan;
+      delete fallbackPayload.tanggal_masuk;
+      delete fallbackPayload.sumber_perolehan;
+      delete fallbackPayload.min_stok;
 
       if (editingId) {
         result = await supabase.from('assets').update(fallbackPayload).eq('id', editingId);
@@ -273,7 +283,9 @@ const Assets = () => {
     for (const item of batchItems) {
       // Cek apakah seri/barang sudah ada di inventaris dan BUKAN Layer 1 (Laptop Bekas)
       let existingMatch = null;
-      if (item.kategori_layer !== 1) {
+      if (item._incrementExistingId) {
+        existingMatch = assets.find((a) => a.id === item._incrementExistingId) || null;
+      } else if (item.kategori_layer !== 1) {
         const cleanName = (item.nama_barang || '').trim().toLowerCase();
         const cleanPartNo = (item.spesifikasi?.part_number || '').trim().toLowerCase();
 
@@ -308,12 +320,20 @@ const Assets = () => {
     }
 
     if (toInsert.length > 0) {
-      const payloads = toInsert.map(item => ({
-        ...item,
-        kategori_barang: item.kategori_barang?.trim() === '' ? null : item.kategori_barang?.trim(),
-        foto_url: item.foto_url ? item.foto_url.trim() : null,
-        spesifikasi: item.spesifikasi || {}
-      }));
+      const payloads = toInsert.map((item) => {
+        const clean = {
+          ...item,
+          kategori_barang: item.kategori_barang?.trim() === '' ? null : item.kategori_barang?.trim(),
+          foto_url: item.foto_url ? item.foto_url.trim() : null,
+          spesifikasi: item.spesifikasi || {},
+        };
+        delete clean.missingFields;
+        delete clean._incrementExistingId;
+        delete clean._aiHargaJualSuggested;
+        delete clean._aiSpekSuggested;
+        delete clean._locationConfirmed;
+        return clean;
+      });
 
       let result = await supabase.from('assets').insert(payloads);
 
@@ -419,91 +439,161 @@ const Assets = () => {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-32 font-sans selection:bg-cyan-500 selection:text-slate-950 overflow-x-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24">
-        {/* MODERN BENTO HEADER */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6 rounded-3xl border border-slate-800 bg-slate-900/80 p-5 backdrop-blur-xl">
-          <div className="flex items-center gap-3.5">
-            <button
-              onClick={() => navigate('/')}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/75 text-slate-300 hover:border-cyan-400 hover:text-cyan-300 transition-colors"
-              aria-label="Kembali ke Hub"
-            >
-              <ChevronLeft size={18} />
-            </button>
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-16 sm:pt-24">
+        {/* --- MOBILE (< md): 1 KARTU HERO ASET TERPADU ALA GOJEK --- */}
+        <div className="md:hidden mb-4 rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/40 p-3.5 backdrop-blur-xl">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-50 tracking-tight flex items-center gap-2">
-                <Package size={22} className="text-cyan-400" />
-                Gudang Aset & Reality Lab
-              </h1>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Stok laptop dagangan, sparepart, alat kerja, dan sinkronisasi saldo aset keuangan
-              </p>
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-400">
+                Modal Aset Fisik
+              </span>
+              <div className="font-mono text-xl font-bold text-slate-50 tracking-tight mt-0.5">
+                Rp {Number(stats.totalModal || 0).toLocaleString('id-ID')}
+              </div>
+            </div>
+            <div className="text-right">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                  stats.aiAnalysis?.status === 'KRITIS'
+                    ? 'bg-rose-500/20 text-rose-400 border-rose-500/30'
+                    : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                }`}
+              >
+                {stats.aiAnalysis?.status || 'OPTIMAL'} {stats.aiAnalysis?.healthScore ?? 100}%
+              </span>
+              <div className="mt-1 font-mono text-[10px] text-slate-400">
+                {stats.filtered.reduce((acc, c) => acc + (c.qty || 1), 0)} Unit • {stats.filtered.length} Jenis
+              </div>
             </div>
           </div>
 
-          <button
-            onClick={() => { setEditingId(null); setFormData(initialFormState); setShowModal(true); }}
-            className="inline-flex min-h-[42px] items-center gap-2 px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-lg shadow-cyan-500/20"
-          >
-            <Plus size={16} />
-            <span>Tambah Aset</span>
-          </button>
-        </div>
-
-        {/* INTEGRASI SALDO ASET <-> KEUANGAN */}
-        <div className="mb-6 rounded-3xl border border-cyan-500/30 bg-slate-900/80 p-5 backdrop-blur-xl">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 flex-1">
-              <div className="rounded-2xl border border-slate-800 bg-slate-950/75 px-4 py-3">
-                <span className="text-xs text-slate-400">Nilai Modal Aset Fisik</span>
-                <div className="font-mono mt-1 text-lg font-bold text-cyan-400">
-                  Rp {Number(stats.totalModal || 0).toLocaleString('id-ID')}
-                </div>
-              </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-950/75 px-4 py-3">
-                <span className="text-xs text-slate-400">
-                  Saldo Dompet {asetWallet ? `(${asetWallet.name})` : 'Aset'}
-                </span>
-                <div className="font-mono mt-1 text-lg font-bold text-emerald-400">
-                  {asetWallet
-                    ? `Rp ${Number(asetWallet.balance || 0).toLocaleString('id-ID')}`
-                    : 'Belum ada dompet Aset'}
-                </div>
-              </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-950/75 px-4 py-3">
-                <span className="text-xs text-slate-400">Selisih Sinkronisasi</span>
-                <div
-                  className={`font-mono mt-1 text-lg font-bold ${
-                    financeDiff === 0 ? 'text-emerald-400' : 'text-amber-400'
-                  }`}
-                >
-                  {financeDiff === 0
-                    ? 'Sinkron (Rp 0)'
-                    : `Rp ${financeDiff.toLocaleString('id-ID')}`}
-                </div>
+          <div className="mt-2.5 pt-2.5 border-t border-slate-800/80 grid grid-cols-3 gap-2">
+            <div className="min-w-0">
+              <span className="text-[10px] text-slate-400 block truncate">
+                {asetWallet ? asetWallet.name : 'Dompet Aset'}
+              </span>
+              <div className="font-mono text-xs font-bold text-emerald-400 truncate mt-0.5">
+                {asetWallet
+                  ? `Rp ${Number(asetWallet.balance || 0).toLocaleString('id-ID')}`
+                  : '-'}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="min-w-0 border-l border-slate-800/80 pl-2">
+              <span className="text-[10px] text-slate-400 block truncate">Selisih</span>
+              <div
+                className={`font-mono text-xs font-bold truncate mt-0.5 ${
+                  financeDiff === 0 ? 'text-emerald-400' : 'text-amber-400'
+                }`}
+              >
+                {financeDiff === 0 ? 'Sinkron' : `Rp ${financeDiff.toLocaleString('id-ID')}`}
+              </div>
+            </div>
+
+            <div className="min-w-0 border-l border-slate-800/80 pl-2">
+              <span className="text-[10px] text-slate-400 block truncate">Profit L1</span>
+              <div className="font-mono text-xs font-bold text-cyan-400 truncate mt-0.5">
+                +Rp {Number(stats.potentialProfit || 0).toLocaleString('id-ID')}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-2.5 pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+            <span
+              className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                stats.needsService > 0
+                  ? 'border-rose-500/30 bg-rose-500/15 text-rose-300'
+                  : 'border-slate-700 bg-slate-950/70 text-slate-300'
+              }`}
+            >
+              {stats.needsService > 0 ? `${stats.needsService} Unit Servis` : 'Unit Normal'}
+            </span>
+
+            <div className="flex items-center gap-1.5">
               {asetWallet && (
                 <button
                   type="button"
                   disabled={syncingWallet || financeDiff === 0}
                   onClick={handleSyncAsetToFinance}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition-all hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-8 items-center gap-1 rounded-xl bg-emerald-500 px-2.5 text-[11px] font-bold text-slate-950 disabled:opacity-50"
                 >
-                  <RefreshCw size={15} className={syncingWallet ? 'animate-spin' : ''} />
+                  <RefreshCw size={12} className={syncingWallet ? 'animate-spin' : ''} />
+                  <span>{financeDiff === 0 ? 'Sinkron' : 'Sinkronkan'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate('/finance')}
+                className="inline-flex h-8 items-center gap-1 rounded-xl border border-slate-700 bg-slate-950/75 px-2.5 text-[11px] font-semibold text-slate-200"
+              >
+                <Wallet size={12} className="text-emerald-400" />
+                <span>Keuangan</span>
+              </button>
+            </div>
+          </div>
+
+          {syncNotice && (
+            <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+              <CheckCircle2 size={12} />
+              <span>{syncNotice}</span>
+            </div>
+          )}
+        </div>
+
+        {/* --- DESKTOP (md ke atas): INTEGRASI SALDO ASET <-> KEUANGAN + ASSET STATS --- */}
+        <div className="hidden md:block mb-6 rounded-3xl border border-cyan-500/30 bg-slate-900/80 p-5 backdrop-blur-xl">
+          <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 flex-1">
+              <div className="rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-950/75 px-2.5 py-2 sm:px-4 sm:py-3 min-w-0">
+                <span className="text-[10px] sm:text-xs text-slate-400 block truncate">Modal Fisik</span>
+                <div className="font-mono mt-0.5 sm:mt-1 text-xs sm:text-lg font-bold text-cyan-400 truncate">
+                  Rp {Number(stats.totalModal || 0).toLocaleString('id-ID')}
+                </div>
+              </div>
+              <div className="rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-950/75 px-2.5 py-2 sm:px-4 sm:py-3 min-w-0">
+                <span className="text-[10px] sm:text-xs text-slate-400 block truncate">
+                  {asetWallet ? asetWallet.name : 'Dompet Aset'}
+                </span>
+                <div className="font-mono mt-0.5 sm:mt-1 text-xs sm:text-lg font-bold text-emerald-400 truncate">
+                  {asetWallet
+                    ? `Rp ${Number(asetWallet.balance || 0).toLocaleString('id-ID')}`
+                    : '-'}
+                </div>
+              </div>
+              <div className="rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-950/75 px-2.5 py-2 sm:px-4 sm:py-3 min-w-0">
+                <span className="text-[10px] sm:text-xs text-slate-400 block truncate">Selisih</span>
+                <div
+                  className={`font-mono mt-0.5 sm:mt-1 text-xs sm:text-lg font-bold truncate ${
+                    financeDiff === 0 ? 'text-emerald-400' : 'text-amber-400'
+                  }`}
+                >
+                  {financeDiff === 0
+                    ? 'Sinkron'
+                    : `Rp ${financeDiff.toLocaleString('id-ID')}`}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {asetWallet && (
+                <button
+                  type="button"
+                  disabled={syncingWallet || financeDiff === 0}
+                  onClick={handleSyncAsetToFinance}
+                  className="inline-flex h-9 sm:min-h-[44px] items-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl bg-emerald-500 px-3 sm:px-4 py-1.5 sm:py-2.5 text-[11px] sm:text-xs font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition-all hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <RefreshCw size={13} className={syncingWallet ? 'animate-spin' : ''} />
                   <span>{financeDiff === 0 ? 'Sudah Sinkron' : 'Sinkronkan ke Keuangan'}</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => navigate('/finance')}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl border border-slate-700 bg-slate-950/75 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:border-cyan-400 hover:text-cyan-300 transition-colors"
+                className="inline-flex h-9 sm:min-h-[44px] items-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-950/75 px-3 sm:px-4 py-1.5 sm:py-2.5 text-[11px] sm:text-xs font-semibold text-slate-200 hover:border-cyan-400 hover:text-cyan-300 transition-colors"
               >
-                <Wallet size={15} className="text-emerald-400" />
+                <Wallet size={13} className="text-emerald-400" />
                 <span>Buka Keuangan</span>
-                <ArrowRight size={14} />
+                <ArrowRight size={13} />
               </button>
             </div>
           </div>
@@ -517,8 +607,6 @@ const Assets = () => {
         </div>
 
         <AssetStats stats={stats} />
-
-        {!loading && <RealityMap assets={assets} onSelectLocation={(id) => setSearchQuery(id)} />}
 
         <AssetFiltersAndList
           filterLayer={filterLayer} setFilterLayer={setFilterLayer}
@@ -537,7 +625,7 @@ const Assets = () => {
       {/* FLOATING ACTION BUTTON */}
       <button 
         onClick={() => { setEditingId(null); setFormData(initialFormState); setShowModal(true); }} 
-        className="fixed bottom-6 right-6 w-14 h-14 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-2xl flex items-center justify-center shadow-xl shadow-cyan-500/25 z-40 active:scale-95 transition-all duration-200"
+        className="fixed bottom-16 md:bottom-6 right-6 w-14 h-14 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-2xl flex items-center justify-center shadow-xl shadow-cyan-500/25 z-40 active:scale-95 transition-all duration-200"
         title="Tambah Aset Baru"
       >
         <Plus size={26} strokeWidth={2.5} />

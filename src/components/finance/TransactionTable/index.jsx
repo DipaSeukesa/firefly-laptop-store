@@ -38,16 +38,18 @@ const TransactionTable = ({
   const [activeDailySub, setActiveDailySub] = useState({});
   const [activeMonthlySub, setActiveMonthlySub] = useState({});
   const [previewImage, setPreviewImage] = useState(null);
-  const [showBudgetModal, setShowBudgetModal] = useState(false);
+  const [dailyModalTarget, setDailyModalTarget] = useState(null); // { monthKey, monthLabel }
   const [monthlyModalTarget, setMonthlyModalTarget] = useState(null); // { monthKey, monthLabel }
-  const [budgetRowId, setBudgetRowId] = useState(null);
+  const [globalDailyRowId, setGlobalDailyRowId] = useState(null);
+  const [dailyRowIds, setDailyRowIds] = useState({});
   const [monthlyRowIds, setMonthlyRowIds] = useState({});
-  const [dailyBudget, setDailyBudget] = useState(() => {
+  const [globalDailyFallback, setGlobalDailyFallback] = useState(DEFAULT_DAILY_BUDGET);
+  const [dailyBudgetsByMonth, setDailyBudgetsByMonth] = useState(() => {
     try {
       const saved = localStorage.getItem(BUDGET_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : DEFAULT_DAILY_BUDGET;
+      return saved ? JSON.parse(saved) : {};
     } catch {
-      return DEFAULT_DAILY_BUDGET;
+      return {};
     }
   });
   const [monthlyBudgetsByMonth, setMonthlyBudgetsByMonth] = useState(() => {
@@ -69,40 +71,80 @@ const TransactionTable = ({
 
         if (!mounted || error || !Array.isArray(rows)) return;
 
-        const dailyRow =
-          rows.find((r) => r.budget_type === 'daily' || !r.budget_type) || null;
-        if (dailyRow) {
-          setBudgetRowId(dailyRow.id);
-          const syncedDaily = {
-            dailyLimit:
-              Number(dailyRow.limit_budget) || DEFAULT_DAILY_BUDGET.dailyLimit,
-            allocations: {
-              ...DEFAULT_DAILY_BUDGET.allocations,
-              ...(dailyRow.allocations || {}),
-            },
+        const unpackAllocations = (rawAlloc, defaultAlloc) => {
+          const { __rpLimits, __locks, __totalLocked, ...cleanAlloc } = rawAlloc || {};
+          return {
+            allocations: { ...defaultAlloc, ...cleanAlloc },
+            rpLimits: __rpLimits || {},
+            locks: __locks || {},
+            totalLocked: Boolean(__totalLocked),
           };
-          setDailyBudget(syncedDaily);
-          localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify(syncedDaily));
+        };
+
+        // Fallback global jika ada baris daily lama dengan month_key = null
+        const legacyDailyRow =
+          rows.find((r) => (r.budget_type === 'daily' || !r.budget_type) && !r.month_key) ||
+          null;
+        if (legacyDailyRow) {
+          setGlobalDailyRowId(legacyDailyRow.id);
+          const unpacked = unpackAllocations(
+            legacyDailyRow.allocations,
+            DEFAULT_DAILY_BUDGET.allocations
+          );
+          setGlobalDailyFallback({
+            dailyLimit:
+              Number(legacyDailyRow.limit_budget) || DEFAULT_DAILY_BUDGET.dailyLimit,
+            ...unpacked,
+          });
         }
 
-        const monthlyMap = {};
-        const idMap = {};
+        // Daily budgets per month_key
+        const dailyMap = {};
+        const dIdMap = {};
         rows
-          .filter((r) => r.budget_type === 'monthly' && r.month_key)
+          .filter((r) => (r.budget_type === 'daily' || !r.budget_type) && r.month_key)
           .forEach((row) => {
-            idMap[row.month_key] = row.id;
-            monthlyMap[row.month_key] = {
-              monthlyLimit:
-                Number(row.limit_budget) || DEFAULT_MONTHLY_BUDGET.monthlyLimit,
-              allocations: {
-                ...DEFAULT_MONTHLY_BUDGET.allocations,
-                ...(row.allocations || {}),
-              },
+            dIdMap[row.month_key] = row.id;
+            const unpacked = unpackAllocations(
+              row.allocations,
+              DEFAULT_DAILY_BUDGET.allocations
+            );
+            dailyMap[row.month_key] = {
+              dailyLimit:
+                Number(row.limit_budget) || DEFAULT_DAILY_BUDGET.dailyLimit,
+              ...unpacked,
             };
           });
 
-        if (Object.keys(idMap).length > 0) {
-          setMonthlyRowIds(idMap);
+        if (Object.keys(dIdMap).length > 0) {
+          setDailyRowIds(dIdMap);
+          setDailyBudgetsByMonth((prev) => {
+            const merged = { ...prev, ...dailyMap };
+            localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify(merged));
+            return merged;
+          });
+        }
+
+        // Monthly budgets per month_key
+        const monthlyMap = {};
+        const mIdMap = {};
+        rows
+          .filter((r) => r.budget_type === 'monthly' && r.month_key)
+          .forEach((row) => {
+            mIdMap[row.month_key] = row.id;
+            const unpacked = unpackAllocations(
+              row.allocations,
+              DEFAULT_MONTHLY_BUDGET.allocations
+            );
+            monthlyMap[row.month_key] = {
+              monthlyLimit:
+                Number(row.limit_budget) || DEFAULT_MONTHLY_BUDGET.monthlyLimit,
+              ...unpacked,
+            };
+          });
+
+        if (Object.keys(mIdMap).length > 0) {
+          setMonthlyRowIds(mIdMap);
           setMonthlyBudgetsByMonth((prev) => {
             const merged = { ...prev, ...monthlyMap };
             localStorage.setItem(MONTHLY_BUDGET_STORAGE_KEY, JSON.stringify(merged));
@@ -119,28 +161,38 @@ const TransactionTable = ({
     };
   }, []);
 
-  const handleSaveBudget = async (nextBudget) => {
-    setDailyBudget(nextBudget);
-    try {
-      localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify(nextBudget));
-    } catch {
-      // Abaikan jika storage penuh
-    }
+  const handleSaveBudget = async (targetMonthKey, nextBudget) => {
+    if (!targetMonthKey) return;
+    setDailyBudgetsByMonth((prev) => {
+      const updated = { ...prev, [targetMonthKey]: nextBudget };
+      try {
+        localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // Abaikan jika storage penuh
+      }
+      return updated;
+    });
 
     try {
       const payload = {
         budget_type: 'daily',
-        month_key: null,
+        month_key: targetMonthKey,
         limit_budget: Number(nextBudget.dailyLimit) || DEFAULT_DAILY_BUDGET.dailyLimit,
-        allocations: nextBudget.allocations || DEFAULT_DAILY_BUDGET.allocations,
+        allocations: {
+          ...(nextBudget.allocations || DEFAULT_DAILY_BUDGET.allocations),
+          __rpLimits: nextBudget.rpLimits || {},
+          __locks: nextBudget.locks || {},
+          __totalLocked: Boolean(nextBudget.totalLocked),
+        },
         updated_at: new Date().toISOString(),
       };
 
-      if (budgetRowId) {
+      const existingId = dailyRowIds[targetMonthKey];
+      if (existingId) {
         const { error } = await supabase
           .from('finance_settings')
           .update(payload)
-          .eq('id', budgetRowId);
+          .eq('id', existingId);
         if (error) throw error;
       } else {
         const { data, error } = await supabase
@@ -149,11 +201,13 @@ const TransactionTable = ({
           .select('id')
           .single();
         if (error) throw error;
-        if (data?.id) setBudgetRowId(data.id);
+        if (data?.id) {
+          setDailyRowIds((prev) => ({ ...prev, [targetMonthKey]: data.id }));
+        }
       }
     } catch (err) {
       alert(
-        `Pengaturan harian tersimpan di browser, tetapi gagal sinkron ke Supabase: ${err.message}`
+        `Pengaturan harian (${targetMonthKey}) tersimpan di browser, tetapi gagal sinkron ke Supabase: ${err.message}`
       );
     }
   };
@@ -176,7 +230,12 @@ const TransactionTable = ({
         month_key: targetMonthKey,
         limit_budget:
           Number(nextMonthly.monthlyLimit) || DEFAULT_MONTHLY_BUDGET.monthlyLimit,
-        allocations: nextMonthly.allocations || DEFAULT_MONTHLY_BUDGET.allocations,
+        allocations: {
+          ...(nextMonthly.allocations || DEFAULT_MONTHLY_BUDGET.allocations),
+          __rpLimits: nextMonthly.rpLimits || {},
+          __locks: nextMonthly.locks || {},
+          __totalLocked: Boolean(nextMonthly.totalLocked),
+        },
         updated_at: new Date().toISOString(),
       };
 
@@ -253,7 +312,9 @@ const TransactionTable = ({
         viewMode={viewMode}
         setViewMode={setViewMode}
         setShowModal={setShowModal}
-        onOpenBudget={() => setShowBudgetModal(true)}
+        onOpenBudget={() =>
+          setDailyModalTarget({ monthKey: currentMonthKey, monthLabel: currentMonthLabel })
+        }
         onOpenMonthlyBudget={() =>
           setMonthlyModalTarget({ monthKey: currentMonthKey, monthLabel: currentMonthLabel })
         }
@@ -266,6 +327,7 @@ const TransactionTable = ({
             const fullMonth = fullMonthlyGroups[monthYear];
             const selectedMonthlySub = activeMonthlySub[monthYear];
             const monthKey = monthData.monthKey || currentMonthKey;
+            const activeDailyBudget = dailyBudgetsByMonth[monthKey] || globalDailyFallback;
             const activeMonthBudget = monthlyBudgetsByMonth[monthKey] || DEFAULT_MONTHLY_BUDGET;
 
             return (
@@ -282,6 +344,9 @@ const TransactionTable = ({
                     setActiveMonthlySub((prev) => ({ ...prev, [monthYear]: nextSub }))
                   }
                   monthlyBudget={activeMonthBudget}
+                  onOpenDailyBudget={(mKey, mLabel) =>
+                    setDailyModalTarget({ monthKey: mKey, monthLabel: mLabel })
+                  }
                   onOpenMonthlyBudget={(mKey, mLabel) =>
                     setMonthlyModalTarget({ monthKey: mKey, monthLabel: mLabel })
                   }
@@ -319,7 +384,7 @@ const TransactionTable = ({
                             onSelectSub={(nextSub) =>
                               setActiveDailySub((prev) => ({ ...prev, [date]: nextSub }))
                             }
-                            dailyBudget={dailyBudget}
+                            dailyBudget={activeDailyBudget}
                           />
 
                           {!isCollapsed && (
@@ -400,9 +465,14 @@ const TransactionTable = ({
       />
 
       <DailyBudgetModal
-        isOpen={showBudgetModal}
-        onClose={() => setShowBudgetModal(false)}
-        budget={dailyBudget}
+        isOpen={Boolean(dailyModalTarget)}
+        onClose={() => setDailyModalTarget(null)}
+        monthKey={dailyModalTarget?.monthKey}
+        monthLabel={dailyModalTarget?.monthLabel}
+        budget={
+          (dailyModalTarget?.monthKey && dailyBudgetsByMonth[dailyModalTarget.monthKey]) ||
+          globalDailyFallback
+        }
         onSaveBudget={handleSaveBudget}
       />
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarRange, ChevronDown } from 'lucide-react';
+import { CalendarRange, ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { isDailySubcategory } from '../../../lib/financeCategories';
 import IconHint from '../../IconHint';
 import SubcategoryIcon from '../assets/SubcategoryIcon';
@@ -15,6 +15,7 @@ const MonthlySummaryHeader = ({
   activeSub,
   onSelectSub,
   monthlyBudget,
+  onOpenDailyBudget,
   onOpenMonthlyBudget,
 }) => {
   const expenseEntries = Object.entries(monthlyExpenseSubs);
@@ -40,11 +41,30 @@ const MonthlySummaryHeader = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {onOpenDailyBudget && (
+            <IconHint
+              title={`Batas Harian • ${monthYear}`}
+              description={`Atur batas pengeluaran harian khusus bulan ${monthYear}`}
+              align="right"
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenDailyBudget(monthKey, monthYear);
+                }}
+                aria-label={`Atur batas harian ${monthYear}`}
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 text-cyan-300 hover:border-cyan-400 hover:text-cyan-200 transition-colors"
+              >
+                <SlidersHorizontal size={13} />
+              </button>
+            </IconHint>
+          )}
           {onOpenMonthlyBudget && (
             <IconHint
-              title="Batas Pengeluaran Bulanan"
-              description="Atur batas bulanan per subkategori (pulsa, listrik, makanan, dll.)"
+              title={`Batas Bulanan • ${monthYear}`}
+              description={`Atur batas pengeluaran bulanan khusus bulan ${monthYear}`}
               align="right"
             >
               <button
@@ -78,7 +98,13 @@ const MonthlySummaryHeader = ({
           {expenseEntries.map(([subName, subTotal]) => {
             const isSelectedSub = activeSub === subName;
             const allocPct = Number(monthlyBudget?.allocations?.[subName]) || 10;
-            const subLimitRp = Math.max(1, Math.round((monthlyLimit * allocPct) / 100));
+            const savedRp = monthlyBudget?.rpLimits?.[subName];
+            const subLimitRp = Math.max(
+              1,
+              savedRp !== undefined && savedRp !== null
+                ? Math.round(Number(savedRp) || 0) || 1
+                : Math.round((monthlyLimit * allocPct) / 100)
+            );
             const usedPct = Math.round((Number(subTotal || 0) / subLimitRp) * 100);
             const scopeLabel = isDailySubcategory(subName)
               ? 'Total Bulanan (Harian & Bulanan)'

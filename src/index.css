@@ -177,7 +177,17 @@ html {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
+/* 0. RECOMMENDED MODE (Deep Slate Glassmorphism) */
+[data-theme="recommended"] html,
+[data-theme="recommended"] body,
+html[data-theme="recommended"],
+html[data-theme="recommended"] body {
+  background-color: #020617 !important;
+  color: #f8fafc;
+}
+
 /* 1. DARK MODE (Pure High-Contrast Neutral OLED Dark) */
+html[data-theme="dark"],
 [data-theme="dark"] body,
 [data-theme="dark"] .bg-slate-950,
 [data-theme="dark"] .bg-slate-950\/92,
@@ -232,6 +242,7 @@ html {
 }
 
 /* 2. LIGHT MODE (Clean Daylight Architectural Contrast) */
+html[data-theme="light"],
 [data-theme="light"] body {
   background-color: #f8fafc !important;
   color: #0f172a !important;
