@@ -1,5 +1,17 @@
 import React, { useState, useMemo } from 'react';
-import { Landmark, SlidersHorizontal, Check, X, RefreshCw, Eye, EyeOff } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import {
+  Landmark,
+  SlidersHorizontal,
+  Check,
+  X,
+  RefreshCw,
+  Eye,
+  EyeOff,
+  History,
+  Lock,
+  AlertCircle,
+} from 'lucide-react';
 import WalletLogo from './WalletLogo';
 import IconHint from '../IconHint';
 
@@ -9,14 +21,24 @@ const WalletList = ({
   setShowWalletList,
   onAdjustBalance,
   onSyncBalances,
+  onFetchAdjustmentLogs,
   showBalances = false,
   setShowBalances,
 }) => {
-  const [editingWalletId, setEditingWalletId] = useState(null);
+  const [adjustTarget, setAdjustTarget] = useState(null);
   const [balanceInput, setBalanceInput] = useState('');
+  const [reasonInput, setReasonInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [adjustError, setAdjustError] = useState('');
   const [saving, setSaving] = useState(false);
+
   const [syncing, setSyncing] = useState(false);
   const [syncDone, setSyncDone] = useState(false);
+
+  const [showLogsModal, setShowLogsModal] = useState(false);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logsError, setLogsError] = useState('');
+  const [adjustmentLogs, setAdjustmentLogs] = useState([]);
 
   const totalPositiveBalance = useMemo(
     () =>
@@ -28,23 +50,57 @@ const WalletList = ({
   );
 
   const startAdjust = (wallet) => {
-    setEditingWalletId(wallet.id);
+    setAdjustTarget(wallet);
     setBalanceInput(String(Number(wallet.balance) || 0));
+    setReasonInput('');
+    setPasswordInput('');
+    setAdjustError('');
   };
 
-  const cancelAdjust = () => {
-    setEditingWalletId(null);
+  const closeAdjustModal = () => {
+    if (saving) return;
+    setAdjustTarget(null);
     setBalanceInput('');
+    setReasonInput('');
+    setPasswordInput('');
+    setAdjustError('');
   };
 
-  const saveAdjust = async (wallet) => {
-    if (!onAdjustBalance) return;
+  const saveAdjust = async (e) => {
+    e.preventDefault();
+    if (!onAdjustBalance || !adjustTarget) return;
+    setAdjustError('');
     setSaving(true);
     try {
-      await onAdjustBalance(wallet.id, Number(balanceInput) || 0);
-      setEditingWalletId(null);
+      await onAdjustBalance(
+        adjustTarget.id,
+        Number(balanceInput) || 0,
+        reasonInput,
+        passwordInput
+      );
+      setAdjustTarget(null);
+      setBalanceInput('');
+      setReasonInput('');
+      setPasswordInput('');
+    } catch (err) {
+      setAdjustError(err?.message || 'Gagal menyesuaikan saldo awal.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openLogsModal = async () => {
+    setShowLogsModal(true);
+    if (!onFetchAdjustmentLogs) return;
+    setLogsLoading(true);
+    setLogsError('');
+    try {
+      const rows = await onFetchAdjustmentLogs();
+      setAdjustmentLogs(rows);
+    } catch (err) {
+      setLogsError(err?.message || 'Gagal memuat riwayat penyesuaian.');
+    } finally {
+      setLogsLoading(false);
     }
   };
 
@@ -60,6 +116,12 @@ const WalletList = ({
       setSyncing(false);
     }
   };
+
+  const oldBal = Number(adjustTarget?.balance) || 0;
+  const oldInit = Number(adjustTarget?.initial_balance) || 0;
+  const nextBal = Number(balanceInput) || 0;
+  const deltaBal = nextBal - oldBal;
+  const nextInit = oldInit + deltaBal;
 
   return (
     <div className="mb-4 sm:mb-6 rounded-2xl sm:rounded-3xl border border-slate-800 bg-slate-900/80 p-3.5 sm:p-5 backdrop-blur-xl">
@@ -83,6 +145,22 @@ const WalletList = ({
                 className="flex h-8 w-8 sm:min-h-[38px] sm:w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/75 text-slate-300 hover:border-cyan-400 hover:text-cyan-300 transition-colors"
               >
                 {showBalances ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            </IconHint>
+          )}
+          {onFetchAdjustmentLogs && (
+            <IconHint
+              title="Riwayat Saldo Awal"
+              description="Lihat log perubahan & penyesuaian saldo awal dompet"
+              align="right"
+            >
+              <button
+                type="button"
+                onClick={openLogsModal}
+                aria-label="Riwayat penyesuaian saldo awal"
+                className="flex h-8 w-8 sm:min-h-[38px] sm:w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/75 text-amber-300 hover:border-amber-400 hover:text-amber-200 transition-colors"
+              >
+                <History size={14} />
               </button>
             </IconHint>
           )}
@@ -123,7 +201,6 @@ const WalletList = ({
       {showWalletList && (
         <div className="mt-3 sm:mt-4 flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 sm:grid sm:grid-cols-2 xl:grid-cols-3 sm:gap-3.5 sm:overflow-visible sm:pb-0">
           {wallets.map((w) => {
-            const isEditing = editingWalletId === w.id;
             const bal = Number(w.balance) || 0;
             const sharePct =
               bal > 0 ? Math.min(100, Math.round((bal / totalPositiveBalance) * 100)) : 0;
@@ -147,10 +224,10 @@ const WalletList = ({
                       </div>
                     </div>
 
-                    {!isEditing && onAdjustBalance && (
+                    {onAdjustBalance && (
                       <IconHint
                         title="Atur Saldo Awal"
-                        description="Sesuaikan saldo sekarang & hitung ulang initial_balance"
+                        description="Sesuaikan saldo sekarang (wajib alasan & password admin)"
                         align="right"
                       >
                         <button
@@ -165,57 +242,12 @@ const WalletList = ({
                     )}
                   </div>
 
-                  {!isEditing ? (
-                    <p
-                      className={`font-mono text-xs sm:text-xl font-bold mt-2 sm:mt-3 truncate ${
-                        bal < 0 && showBalances ? 'text-rose-400' : 'text-slate-50'
+                  <p
+                    className={`font-mono text-xs sm:text-xl font-bold mt-2 sm:mt-3 truncate ${bal < 0 && showBalances ? 'text-rose-400' : 'text-slate-50'
                       }`}
-                    >
-                      {showBalances ? `Rp ${bal.toLocaleString('id-ID')}` : 'Rp ********'}
-                    </p>
-                  ) : (
-                    <div className="mt-3 space-y-2">
-                      <label className="block text-[11px] font-semibold text-slate-400">
-                        Target Saldo Sekarang (Rp)
-                      </label>
-                      <input
-                        type="number"
-                        value={balanceInput}
-                        onChange={(e) => setBalanceInput(e.target.value)}
-                        className="w-full rounded-xl border border-cyan-500/50 bg-slate-900 px-3 py-2 font-mono text-sm font-bold text-slate-100 focus:outline-none"
-                        placeholder="Target saldo sekarang..."
-                      />
-                      <p className="font-mono text-[10px] text-slate-400">
-                        Initial:{' '}
-                        {(
-                          (Number(w.initial_balance) || 0) +
-                          ((Number(balanceInput) || 0) - (Number(w.balance) || 0))
-                        ).toLocaleString('id-ID')}
-                      </p>
-                      <div className="flex items-center gap-1.5">
-                        <IconHint title="Simpan Saldo" description="Simpan penyesuaian initial_balance & saldo" className="flex-1">
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => saveAdjust(w)}
-                            className="w-full inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-500 px-2.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
-                          >
-                            <Check size={14} />
-                            Simpan
-                          </button>
-                        </IconHint>
-                        <IconHint title="Batal" description="Batalkan perubahan saldo" align="right">
-                          <button
-                            type="button"
-                            onClick={cancelAdjust}
-                            className="inline-flex items-center justify-center rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:text-slate-100"
-                          >
-                            <X size={14} />
-                          </button>
-                        </IconHint>
-                      </div>
-                    </div>
-                  )}
+                  >
+                    {showBalances ? `Rp ${bal.toLocaleString('id-ID')}` : 'Rp ********'}
+                  </p>
                 </div>
 
                 {/* Animated Wallet Share Meter */}
@@ -238,6 +270,237 @@ const WalletList = ({
           })}
         </div>
       )}
+
+      {/* MODAL KONFIRMASI ATUR SALDO AWAL (ALASAN + PASSWORD ADMIN + LOG) */}
+      {adjustTarget &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={closeAdjustModal}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-2xl relative"
+            >
+              <button
+                type="button"
+                onClick={closeAdjustModal}
+                className="absolute right-5 top-5 rounded-full bg-slate-800 p-2 text-slate-300 hover:bg-slate-700"
+                aria-label="Tutup"
+              >
+                <X size={16} />
+              </button>
+
+              <div className="flex items-center gap-3">
+                <WalletLogo name={adjustTarget.name} className="h-10 w-10 shrink-0" />
+                <div>
+                  <h3 className="font-display text-base font-bold text-slate-50">
+                    Atur Saldo Awal • {adjustTarget.name}
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Dilindungi password admin & tercatat otomatis ke log audit
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={saveAdjust} className="mt-4 space-y-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5">
+                    Target Saldo Sekarang (Rp)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    value={balanceInput}
+                    onChange={(e) => setBalanceInput(e.target.value)}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-sm font-bold text-cyan-400 focus:border-cyan-500 focus:outline-none"
+                  />
+                </div>
+
+                {/* Ringkasan Perubahan */}
+                <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-3 space-y-1.5 text-[11px] font-mono">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Saldo Lama → Baru</span>
+                    <span className="text-slate-100 font-bold">
+                      Rp {oldBal.toLocaleString('id-ID')} → Rp {nextBal.toLocaleString('id-ID')}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Selisih (Delta)</span>
+                    <span
+                      className={`font-bold ${deltaBal === 0
+                        ? 'text-slate-400'
+                        : deltaBal > 0
+                          ? 'text-emerald-400'
+                          : 'text-rose-400'
+                        }`}
+                    >
+                      {deltaBal > 0 ? '+' : ''}Rp {deltaBal.toLocaleString('id-ID')}
+                    </span>
+                  </div>
+                  <div className="flex justify-between pt-1 border-t border-slate-800">
+                    <span className="text-slate-400">Initial Balance Baru</span>
+                    <span className="text-amber-300 font-bold">
+                      Rp {oldInit.toLocaleString('id-ID')} → Rp {nextInit.toLocaleString('id-ID')}
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5">
+                    Alasan Penyesuaian <span className="text-rose-400">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: Selisih uang fisik di laci / biaya admin bank"
+                    value={reasonInput}
+                    onChange={(e) => setReasonInput(e.target.value)}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
+                    <Lock size={12} className="text-amber-400" />
+                    Password Admin (Verifikasi) <span className="text-rose-400">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    placeholder="Masukkan password akun login Anda..."
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+
+                {adjustError && (
+                  <div className="flex items-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-300">
+                    <AlertCircle size={14} className="shrink-0" />
+                    <span>{adjustError}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={closeAdjustModal}
+                    className="flex-1 rounded-xl border border-slate-700 bg-slate-950 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                  >
+                    <Check size={14} />
+                    <span>{saving ? 'Memverifikasi...' : 'Simpan & Catat Log'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* MODAL RIWAYAT LOG PENYESUAIAN SALDO AWAL */}
+      {showLogsModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={() => setShowLogsModal(false)}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-2xl max-h-[88vh] flex flex-col relative"
+            >
+              <button
+                type="button"
+                onClick={() => setShowLogsModal(false)}
+                className="absolute right-5 top-5 rounded-full bg-slate-800 p-2 text-slate-300 hover:bg-slate-700"
+                aria-label="Tutup"
+              >
+                <X size={16} />
+              </button>
+
+              <div className="flex items-center gap-2 text-amber-300">
+                <History size={18} />
+                <h3 className="font-display text-lg font-bold text-slate-50">
+                  Log Penyesuaian Saldo Awal
+                </h3>
+              </div>
+              <p className="mt-1 text-xs text-slate-400">
+                Riwayat audit perubahan `initial_balance` dompet di database Supabase
+              </p>
+
+              <div className="mt-4 flex-1 overflow-y-auto space-y-2.5 pr-1">
+                {logsLoading ? (
+                  <p className="py-8 text-center text-xs text-slate-400">Memuat riwayat...</p>
+                ) : logsError ? (
+                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+                    {logsError}
+                  </div>
+                ) : adjustmentLogs.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-slate-400">
+                    Belum ada riwayat penyesuaian saldo awal.
+                  </p>
+                ) : (
+                  adjustmentLogs.map((log) => {
+                    const d = Number(log.delta) || 0;
+                    const waktu = new Date(log.created_at).toLocaleString('id-ID', {
+                      timeZone: 'Asia/Makassar',
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    });
+
+                    return (
+                      <div
+                        key={log.id}
+                        className="rounded-2xl border border-slate-800 bg-slate-950/75 p-3 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-100">
+                            {log.wallet_name}
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-400">
+                            {waktu} WITA
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                          <span className="text-slate-300">
+                            Rp {Number(log.old_balance || 0).toLocaleString('id-ID')} →{' '}
+                            <strong className="text-cyan-300">
+                              Rp {Number(log.new_balance || 0).toLocaleString('id-ID')}
+                            </strong>
+                          </span>
+                          <span
+                            className={`font-bold ${d >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                              }`}
+                          >
+                            {d >= 0 ? '+' : ''}Rp {d.toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-amber-200/90">Alasan: {log.reason}</p>
+                        {log.adjusted_by && (
+                          <p className="text-[10px] text-slate-500">Oleh: {log.adjusted_by}</p>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

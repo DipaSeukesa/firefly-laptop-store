@@ -334,37 +334,83 @@ const Finance = () => {
     });
   };
 
-  const handleAdjustWalletBalance = async (walletId, targetBalance) => {
-    try {
-      const targetWallet = wallets.find((w) => w.id === walletId);
-      const oldBalance = Number(targetWallet?.balance) || 0;
-      const oldInitial = Number(targetWallet?.initial_balance) || 0;
-      const desiredBalance = Number(targetBalance) || 0;
-
-      // Rumus penyesuaian saldo awal agar selaras dengan trigger sync_wallet_balance_v7:
-      // new_initial_balance = old_initial_balance + (target_balance - old_balance)
-      const delta = desiredBalance - oldBalance;
-      const newInitialBalance = oldInitial + delta;
-
-      const { error } = await supabase
-        .from('wallets')
-        .update({
-          initial_balance: newInitialBalance,
-          balance: desiredBalance,
-        })
-        .eq('id', walletId);
-
-      if (error) throw error;
-      setWallets((prev) =>
-        prev.map((w) =>
-          w.id === walletId
-            ? { ...w, initial_balance: newInitialBalance, balance: desiredBalance }
-            : w
-        )
-      );
-    } catch (err) {
-      alert('Gagal menyesuaikan saldo awal dompet: ' + err.message);
+  const handleAdjustWalletBalance = async (walletId, targetBalance, reason, password) => {
+    const cleanReason = String(reason || '').trim();
+    if (!cleanReason) {
+      throw new Error('Alasan penyesuaian wajib diisi.');
     }
+    if (!password) {
+      throw new Error('Password admin wajib diisi untuk konfirmasi.');
+    }
+
+    const { data: userRes, error: userErr } = await supabase.auth.getUser();
+    const adminEmail = userRes?.user?.email;
+    if (userErr || !adminEmail) {
+      throw new Error('Sesi admin tidak ditemukan. Silakan login ulang.');
+    }
+
+    const { error: authErr } = await supabase.auth.signInWithPassword({
+      email: adminEmail,
+      password,
+    });
+    if (authErr) {
+      throw new Error('Password admin salah. Penyesuaian saldo dibatalkan.');
+    }
+
+    const targetWallet = wallets.find((w) => w.id === walletId);
+    const oldBalance = Number(targetWallet?.balance) || 0;
+    const oldInitial = Number(targetWallet?.initial_balance) || 0;
+    const desiredBalance = Number(targetBalance) || 0;
+
+    // Rumus penyesuaian saldo awal agar selaras dengan trigger sync_wallet_balance_v7:
+    // new_initial_balance = old_initial_balance + (target_balance - old_balance)
+    const delta = desiredBalance - oldBalance;
+    const newInitialBalance = oldInitial + delta;
+
+    const { error } = await supabase
+      .from('wallets')
+      .update({
+        initial_balance: newInitialBalance,
+        balance: desiredBalance,
+      })
+      .eq('id', walletId);
+
+    if (error) throw error;
+
+    const { error: logErr } = await supabase.from('wallet_adjustment_logs').insert([
+      {
+        wallet_id: walletId,
+        wallet_name: targetWallet?.name || 'Dompet',
+        old_balance: oldBalance,
+        new_balance: desiredBalance,
+        old_initial_balance: oldInitial,
+        new_initial_balance: newInitialBalance,
+        delta,
+        reason: cleanReason,
+        adjusted_by: adminEmail,
+      },
+    ]);
+    if (logErr) {
+      console.warn('Gagal mencatat log penyesuaian saldo:', logErr.message);
+    }
+
+    setWallets((prev) =>
+      prev.map((w) =>
+        w.id === walletId
+          ? { ...w, initial_balance: newInitialBalance, balance: desiredBalance }
+          : w
+      )
+    );
+  };
+
+  const fetchWalletAdjustmentLogs = async () => {
+    const { data, error } = await supabase
+      .from('wallet_adjustment_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (error) throw error;
+    return data || [];
   };
 
   const handleSyncAllWalletBalances = async () => {
@@ -452,6 +498,7 @@ const Finance = () => {
               setShowWalletList={setShowWalletList}
               onAdjustBalance={handleAdjustWalletBalance}
               onSyncBalances={handleSyncAllWalletBalances}
+              onFetchAdjustmentLogs={fetchWalletAdjustmentLogs}
               showBalances={showBalances}
               setShowBalances={setShowBalances}
             />
