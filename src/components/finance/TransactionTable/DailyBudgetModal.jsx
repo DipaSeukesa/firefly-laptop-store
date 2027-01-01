@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Lock, RotateCcw, SlidersHorizontal, Store, Unlock, User, X } from 'lucide-react';
 import { DAILY_AND_MONTHLY_SUBS, FINANCE_SUBCATEGORIES } from '../../../lib/financeCategories';
-import SubcategoryIcon from '../assets/SubcategoryIcon';
+import DailyBudgetSubRow from './DailyBudgetSubRow';
 
 const TOKO_OPS_SET = new Set(
   FINANCE_SUBCATEGORIES.toko['pengeluaran operasional'].map((s) => s.toLowerCase())
@@ -335,75 +335,19 @@ const DailyBudgetModal = ({
     }
   };
 
-  const renderSubRow = (sub) => {
-    const pct = allocations[sub] ?? 20;
-    const lockMode = locks[sub] || 'pct';
-    const isRpLocked = lockMode === 'rp';
-
-    return (
-      <div
-        key={sub}
-        className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2"
-      >
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <SubcategoryIcon name={sub} percent={pct} size={30} />
-          <div className="text-xs font-semibold text-slate-100 truncate">{sub}</div>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => toggleSubLock(sub)}
-            title={
-              isRpLocked
-                ? 'Nominal Rp dikunci (klik untuk mengunci %)'
-                : 'Persentase % dikunci (klik untuk mengunci Rp)'
-            }
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition-colors ${
-              isRpLocked
-                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                : 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
-            }`}
-          >
-            <Lock size={10} />
-            <span>{isRpLocked ? 'Rp' : '%'}</span>
-          </button>
-
-          <div
-            className={`flex items-center rounded-lg border px-2 py-1 ${
-              isRpLocked ? 'border-emerald-500/40 bg-slate-900' : 'border-slate-700 bg-slate-900'
-            }`}
-          >
-            <span className="font-mono text-[10px] text-slate-400 mr-1">Rp</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={rpInputs[sub] ?? ''}
-              onChange={(e) => handleRpChange(sub, e.target.value)}
-              className="w-20 bg-transparent text-right font-mono text-xs font-bold text-emerald-400 focus:outline-none"
-            />
-          </div>
-
-          <div
-            className={`flex items-center rounded-lg border px-2 py-1 ${
-              !isRpLocked ? 'border-cyan-500/40 bg-slate-900' : 'border-slate-700 bg-slate-900'
-            }`}
-          >
-            <input
-              type="number"
-              min="0"
-              max="100"
-              step="0.1"
-              value={pctInputs[sub] ?? ''}
-              onChange={(e) => handlePctChange(sub, e.target.value)}
-              className="w-11 bg-transparent text-right font-mono text-xs font-bold text-slate-100 focus:outline-none"
-            />
-            <span className="font-mono text-[11px] text-slate-400 ml-0.5">%</span>
-          </div>
-        </div>
-      </div>
-    );
-  };
+  const renderSubRow = (sub) => (
+    <DailyBudgetSubRow
+      key={sub}
+      sub={sub}
+      pct={allocations[sub] ?? 20}
+      lockMode={locks[sub] || 'pct'}
+      rpValue={rpInputs[sub] ?? ''}
+      pctValue={pctInputs[sub] ?? ''}
+      onToggleLock={toggleSubLock}
+      onRpChange={handleRpChange}
+      onPctChange={handlePctChange}
+    />
+  );
 
   return createPortal(
     <div
@@ -495,14 +439,17 @@ const DailyBudgetModal = ({
               </button>
             </div>
 
-            <div className="flex items-center rounded-xl border border-slate-700 bg-slate-950 px-3 py-2">
-              <span className="font-mono text-xs text-slate-400 mr-2">Total Pribadi: Rp</span>
+            <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2">
+              <span className="font-mono text-xs text-slate-400 shrink-0 whitespace-nowrap">
+                Total Pribadi: Rp
+              </span>
               <input
                 type="text"
                 inputMode="numeric"
+                aria-label="Total Batas Harian Pribadi"
                 value={personalLimit}
                 onChange={(e) => handleGroupLimitChange('personal', e.target.value)}
-                className="flex-1 bg-transparent text-right font-mono text-sm font-bold text-rose-300 focus:outline-none"
+                className="flex-1 min-w-0 w-full bg-transparent text-right font-mono text-sm font-bold text-rose-300 focus:outline-none"
               />
             </div>
 
@@ -532,14 +479,17 @@ const DailyBudgetModal = ({
               </button>
             </div>
 
-            <div className="flex items-center rounded-xl border border-slate-700 bg-slate-950 px-3 py-2">
-              <span className="font-mono text-xs text-slate-400 mr-2">Total Ops Toko: Rp</span>
+            <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2">
+              <span className="font-mono text-xs text-slate-400 shrink-0 whitespace-nowrap">
+                Total Ops Toko: Rp
+              </span>
               <input
                 type="text"
                 inputMode="numeric"
+                aria-label="Total Batas Harian Operasional Toko"
                 value={tokoLimit}
                 onChange={(e) => handleGroupLimitChange('toko', e.target.value)}
-                className="flex-1 bg-transparent text-right font-mono text-sm font-bold text-amber-300 focus:outline-none"
+                className="flex-1 min-w-0 w-full bg-transparent text-right font-mono text-sm font-bold text-amber-300 focus:outline-none"
               />
             </div>
 
