@@ -369,8 +369,24 @@ const Finance = () => {
 
   const handleSyncAllWalletBalances = async () => {
     try {
+      // Ambil seluruh transaksi dari Supabase (bukan hanya bulan yang sedang dimuat di UI)
+      let allTx = [];
+      let from = 0;
+      const pageSize = 1000;
+      while (true) {
+        const { data: batch, error: txErr } = await supabase
+          .from('finances')
+          .select('dari_wallet_id, ke_wallet_id, jumlah, fee_transfer')
+          .range(from, from + pageSize - 1);
+        if (txErr) throw txErr;
+        if (!batch || batch.length === 0) break;
+        allTx = allTx.concat(batch);
+        if (batch.length < pageSize) break;
+        from += pageSize;
+      }
+
       const updates = wallets.map((w) => {
-        const netTx = transactions.reduce((acc, t) => {
+        const netTx = allTx.reduce((acc, t) => {
           const amt = Number(t.jumlah) || 0;
           const fee = Number(t.fee_transfer) || 0;
           let delta = 0;

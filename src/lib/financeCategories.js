@@ -59,15 +59,15 @@ export const getSubcategoriesFor = (tipeTransaksi, kategori) => {
 export const DAILY_AND_MONTHLY_SUBS = [
   'Makanan Pokok',
   'Cemilan & Minuman',
-  'Transport & Bensin',
   'Tanggungan & Keluarga',
   'Sedekah & Sosial',
   'Ongkir & Packing',
   'Bahan Servis & Konsumabel',
 ];
 
-// Subkategori yang sifatnya khusus pengeluaran BULANAN (tagihan/rutin/sekunder)
+// Subkategori yang sifatnya khusus pengeluaran BULANAN (tagihan/rutin/sekunder/bensin)
 export const MONTHLY_ONLY_SUBS = [
+  'Transport & Bensin',
   'Pulsa, Kuota & Internet',
   'Tagihan & Utilitas',
   'Listrik, Air & Internet Lab',

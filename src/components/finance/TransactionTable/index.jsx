@@ -19,6 +19,7 @@ import MonthlyBudgetModal, {
   MONTHLY_BUDGET_STORAGE_KEY,
   DEFAULT_MONTHLY_BUDGET,
 } from './MonthlyBudgetModal';
+import BudgetStatusModal from './BudgetStatusModal';
 
 const TransactionTable = ({
   transactions,
@@ -40,6 +41,7 @@ const TransactionTable = ({
   const [previewImage, setPreviewImage] = useState(null);
   const [dailyModalTarget, setDailyModalTarget] = useState(null); // { monthKey, monthLabel }
   const [monthlyModalTarget, setMonthlyModalTarget] = useState(null); // { monthKey, monthLabel }
+  const [statusModalPayload, setStatusModalPayload] = useState(null);
   const [globalDailyRowId, setGlobalDailyRowId] = useState(null);
   const [dailyRowIds, setDailyRowIds] = useState({});
   const [monthlyRowIds, setMonthlyRowIds] = useState({});
@@ -72,12 +74,29 @@ const TransactionTable = ({
         if (!mounted || error || !Array.isArray(rows)) return;
 
         const unpackAllocations = (rawAlloc, defaultAlloc) => {
-          const { __rpLimits, __locks, __totalLocked, ...cleanAlloc } = rawAlloc || {};
+          const {
+            __rpLimits,
+            __locks,
+            __totalLocked,
+            __personalLimit,
+            __tokoLimit,
+            __personalTotalLocked,
+            __tokoTotalLocked,
+            ...cleanAlloc
+          } = rawAlloc || {};
           return {
             allocations: { ...defaultAlloc, ...cleanAlloc },
             rpLimits: __rpLimits || {},
             locks: __locks || {},
             totalLocked: Boolean(__totalLocked),
+            ...( __personalLimit !== undefined ? { personalLimit: Number(__personalLimit) } : {} ),
+            ...( __tokoLimit !== undefined ? { tokoLimit: Number(__tokoLimit) } : {} ),
+            ...( __personalTotalLocked !== undefined
+              ? { personalTotalLocked: Boolean(__personalTotalLocked) }
+              : {} ),
+            ...( __tokoTotalLocked !== undefined
+              ? { tokoTotalLocked: Boolean(__tokoTotalLocked) }
+              : {} ),
           };
         };
 
@@ -182,7 +201,10 @@ const TransactionTable = ({
           ...(nextBudget.allocations || DEFAULT_DAILY_BUDGET.allocations),
           __rpLimits: nextBudget.rpLimits || {},
           __locks: nextBudget.locks || {},
-          __totalLocked: Boolean(nextBudget.totalLocked),
+          __personalLimit: Number(nextBudget.personalLimit) || DEFAULT_DAILY_BUDGET.personalLimit,
+          __tokoLimit: Number(nextBudget.tokoLimit) || DEFAULT_DAILY_BUDGET.tokoLimit,
+          __personalTotalLocked: Boolean(nextBudget.personalTotalLocked),
+          __tokoTotalLocked: Boolean(nextBudget.tokoTotalLocked),
         },
         updated_at: new Date().toISOString(),
       };
@@ -234,7 +256,10 @@ const TransactionTable = ({
           ...(nextMonthly.allocations || DEFAULT_MONTHLY_BUDGET.allocations),
           __rpLimits: nextMonthly.rpLimits || {},
           __locks: nextMonthly.locks || {},
-          __totalLocked: Boolean(nextMonthly.totalLocked),
+          __personalLimit: Number(nextMonthly.personalLimit) || DEFAULT_MONTHLY_BUDGET.personalLimit,
+          __tokoLimit: Number(nextMonthly.tokoLimit) || DEFAULT_MONTHLY_BUDGET.tokoLimit,
+          __personalTotalLocked: Boolean(nextMonthly.personalTotalLocked),
+          __tokoTotalLocked: Boolean(nextMonthly.tokoTotalLocked),
         },
         updated_at: new Date().toISOString(),
       };
@@ -350,6 +375,7 @@ const TransactionTable = ({
                   onOpenMonthlyBudget={(mKey, mLabel) =>
                     setMonthlyModalTarget({ monthKey: mKey, monthLabel: mLabel })
                   }
+                  onOpenStatusDetail={setStatusModalPayload}
                 />
 
                 {/* DAFTAR HARI DI DALAM BULAN */}
@@ -385,6 +411,7 @@ const TransactionTable = ({
                               setActiveDailySub((prev) => ({ ...prev, [date]: nextSub }))
                             }
                             dailyBudget={activeDailyBudget}
+                            onOpenStatusDetail={setStatusModalPayload}
                           />
 
                           {!isCollapsed && (
@@ -486,6 +513,12 @@ const TransactionTable = ({
           DEFAULT_MONTHLY_BUDGET
         }
         onSaveBudget={handleSaveMonthlyBudget}
+      />
+
+      <BudgetStatusModal
+        isOpen={Boolean(statusModalPayload)}
+        onClose={() => setStatusModalPayload(null)}
+        payload={statusModalPayload}
       />
     </div>
   );
