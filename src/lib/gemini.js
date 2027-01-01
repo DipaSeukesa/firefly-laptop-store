@@ -626,8 +626,8 @@ const normalizeAssetAIResponse = (textResponse, provider) => {
       rawTarget > 0
         ? rawTarget
         : modal > 0 && (layer === 1 || layer === 2)
-        ? Math.round((modal * 1.25) / 1000) * 1000
-        : 0;
+          ? Math.round((modal * 1.25) / 1000) * 1000
+          : 0;
 
     const normalized = {
       nama_barang: it.nama_barang || '',
@@ -712,6 +712,7 @@ ATURAN PEMETAAN FIELD PER ITEM:
 4. "sub_kategori":
    - Jika "pribadi" & "Pemasukan": pilih satu dari ${JSON.stringify(FINANCE_SUBCATEGORIES.pribadi.Pemasukan)}.
    - Jika "pribadi" & "Pengeluaran": pilih satu dari ${JSON.stringify(FINANCE_SUBCATEGORIES.pribadi.Pengeluaran)}.
+     (Panduan: makan siap saji/lauk harian -> "Makanan Pokok"; belanja stok sembako seperti beras/minyak goreng/gas/galon/bumbu -> "Bahan Dapur & Sembako"; uang saku/harian keluarga -> "Tanggungan & Keluarga"; transfer bulanan orang tua/cicilan/SPP/iuran -> "Tanggungan Bulanan & Cicilan").
    - Jika "toko" & "pemasukan penjualan": pilih satu dari ${JSON.stringify(FINANCE_SUBCATEGORIES.toko['pemasukan penjualan'])}.
    - Jika "toko" & "pemasukan jasa": pilih satu dari ${JSON.stringify(FINANCE_SUBCATEGORIES.toko['pemasukan jasa'])}.
    - Jika "toko" & "pembelian aset": pilih satu dari ${JSON.stringify(FINANCE_SUBCATEGORIES.toko['pembelian aset'])}.

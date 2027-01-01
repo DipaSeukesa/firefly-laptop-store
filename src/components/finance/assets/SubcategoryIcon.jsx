@@ -27,6 +27,7 @@ import {
 const SUBCATEGORY_ICON_MAP = {
   // Pribadi - Pengeluaran (Baru + Legacy)
   'makanan pokok': { Icon: Utensils, color: 'text-emerald-400' },
+  'bahan dapur & sembako': { Icon: Package, color: 'text-orange-400' },
   'cemilan & minuman': { Icon: Cookie, color: 'text-amber-400' },
   cemilan: { Icon: Cookie, color: 'text-amber-400' },
   'transport & bensin': { Icon: Car, color: 'text-sky-400' },
@@ -35,6 +36,7 @@ const SUBCATEGORY_ICON_MAP = {
   tagihan: { Icon: Receipt, color: 'text-rose-400' },
   'kesehatan & perawatan': { Icon: HeartPulse, color: 'text-pink-400' },
   'tanggungan & keluarga': { Icon: Users, color: 'text-orange-400' },
+  'tanggungan bulanan & cicilan': { Icon: Receipt, color: 'text-rose-400' },
   tanggungan: { Icon: Users, color: 'text-orange-400' },
   'sedekah & sosial': { Icon: Heart, color: 'text-emerald-400' },
   'kebutuhan sekunder': { Icon: ShoppingBag, color: 'text-indigo-400' },
@@ -78,7 +80,9 @@ const SubcategoryIcon = ({ name = '', percent = 0, size = 38 }) => {
   };
   const IconComponent = entry.Icon;
 
-  const clampedPct = Math.max(0, Math.min(100, Number(percent) || 0));
+  const rawPct = Number(percent) || 0;
+  const isOverLimit = rawPct >= 100;
+  const clampedPct = Math.max(0, Math.min(100, rawPct));
   const strokeWidth = 3;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -94,7 +98,9 @@ const SubcategoryIcon = ({ name = '', percent = 0, size = 38 }) => {
 
   return (
     <div
-      className="relative inline-flex items-center justify-center shrink-0"
+      className={`relative inline-flex items-center justify-center shrink-0 ${
+        isOverLimit ? 'animate-pulse drop-shadow-[0_0_6px_rgba(244,63,94,0.75)]' : ''
+      }`}
       style={{ width: size, height: size }}
     >
       <svg

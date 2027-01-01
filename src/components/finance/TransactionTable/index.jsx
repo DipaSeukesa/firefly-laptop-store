@@ -322,6 +322,33 @@ const TransactionTable = ({
     [sortedData]
   );
 
+  const availableMonths = useMemo(() => {
+    const map = new Map();
+    map.set(currentMonthKey, currentMonthLabel);
+    Object.entries(fullMonthlyGroups).forEach(([label, mData]) => {
+      if (mData?.monthKey) map.set(mData.monthKey, label);
+    });
+    Object.keys(monthlyBudgetsByMonth).forEach((k) => {
+      if (!map.has(k)) {
+        const d = new Date(`${k}-01`);
+        if (!Number.isNaN(d.getTime())) {
+          map.set(k, d.toLocaleString('id-ID', { month: 'long', year: 'numeric' }));
+        }
+      }
+    });
+    Object.keys(dailyBudgetsByMonth).forEach((k) => {
+      if (!map.has(k)) {
+        const d = new Date(`${k}-01`);
+        if (!Number.isNaN(d.getTime())) {
+          map.set(k, d.toLocaleString('id-ID', { month: 'long', year: 'numeric' }));
+        }
+      }
+    });
+    return Array.from(map.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([key, label]) => ({ key, label }));
+  }, [currentMonthKey, currentMonthLabel, fullMonthlyGroups, monthlyBudgetsByMonth, dailyBudgetsByMonth]);
+
   const toggleDate = (date) => {
     setCollapsedDates((prev) => ({ ...prev, [date]: !prev[date] }));
   };
@@ -369,12 +396,6 @@ const TransactionTable = ({
                     setActiveMonthlySub((prev) => ({ ...prev, [monthYear]: nextSub }))
                   }
                   monthlyBudget={activeMonthBudget}
-                  onOpenDailyBudget={(mKey, mLabel) =>
-                    setDailyModalTarget({ monthKey: mKey, monthLabel: mLabel })
-                  }
-                  onOpenMonthlyBudget={(mKey, mLabel) =>
-                    setMonthlyModalTarget({ monthKey: mKey, monthLabel: mLabel })
-                  }
                   onOpenStatusDetail={setStatusModalPayload}
                 />
 
@@ -496,6 +517,10 @@ const TransactionTable = ({
         onClose={() => setDailyModalTarget(null)}
         monthKey={dailyModalTarget?.monthKey}
         monthLabel={dailyModalTarget?.monthLabel}
+        availableMonths={availableMonths}
+        onChangeMonth={(nextKey, nextLabel) =>
+          setDailyModalTarget({ monthKey: nextKey, monthLabel: nextLabel })
+        }
         budget={
           (dailyModalTarget?.monthKey && dailyBudgetsByMonth[dailyModalTarget.monthKey]) ||
           globalDailyFallback
@@ -508,6 +533,10 @@ const TransactionTable = ({
         onClose={() => setMonthlyModalTarget(null)}
         monthKey={monthlyModalTarget?.monthKey}
         monthLabel={monthlyModalTarget?.monthLabel}
+        availableMonths={availableMonths}
+        onChangeMonth={(nextKey, nextLabel) =>
+          setMonthlyModalTarget({ monthKey: nextKey, monthLabel: nextLabel })
+        }
         budget={
           (monthlyModalTarget?.monthKey && monthlyBudgetsByMonth[monthlyModalTarget.monthKey]) ||
           DEFAULT_MONTHLY_BUDGET

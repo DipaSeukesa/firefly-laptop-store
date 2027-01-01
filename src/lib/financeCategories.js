@@ -12,12 +12,14 @@ export const FINANCE_SUBCATEGORIES = {
     ],
     Pengeluaran: [
       'Makanan Pokok',
+      'Bahan Dapur & Sembako',
       'Cemilan & Minuman',
       'Transport & Bensin',
       'Pulsa, Kuota & Internet',
       'Tagihan & Utilitas',
       'Kesehatan & Perawatan',
       'Tanggungan & Keluarga',
+      'Tanggungan Bulanan & Cicilan',
       'Sedekah & Sosial',
       'Kebutuhan Sekunder',
       'Hiburan & Hobi',
@@ -62,18 +64,20 @@ export const DAILY_AND_MONTHLY_SUBS = [
   'Tanggungan & Keluarga',
   'Sedekah & Sosial',
   'Ongkir & Packing',
-  'Bahan Servis & Konsumabel',
 ];
 
-// Subkategori yang sifatnya khusus pengeluaran BULANAN (tagihan/rutin/sekunder/bensin)
+// Subkategori yang sifatnya khusus pengeluaran BULANAN (sembako, bensin, tagihan, bahan servis, cicilan)
 export const MONTHLY_ONLY_SUBS = [
+  'Bahan Dapur & Sembako',
   'Transport & Bensin',
   'Pulsa, Kuota & Internet',
   'Tagihan & Utilitas',
-  'Listrik, Air & Internet Lab',
   'Kesehatan & Perawatan',
+  'Tanggungan Bulanan & Cicilan',
   'Kebutuhan Sekunder',
   'Hiburan & Hobi',
+  'Bahan Servis & Konsumabel',
+  'Listrik, Air & Internet Lab',
   'Marketing & Iklan',
   'Operasional Lainnya',
 ];

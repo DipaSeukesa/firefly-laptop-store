@@ -23,11 +23,14 @@ export const GroupRingIcon = ({ type = 'personal', percent = 0, size = 28 }) => 
       ? '#38BDF8'
       : '#10B981';
 
+  const isOverLimit = Number(percent) >= 100;
   const IconComp = type === 'toko' ? Store : User;
 
   return (
     <div
-      className="relative inline-flex items-center justify-center shrink-0"
+      className={`relative inline-flex items-center justify-center shrink-0 ${
+        isOverLimit ? 'animate-pulse drop-shadow-[0_0_6px_rgba(244,63,94,0.75)]' : ''
+      }`}
       style={{ width: size, height: size }}
     >
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">

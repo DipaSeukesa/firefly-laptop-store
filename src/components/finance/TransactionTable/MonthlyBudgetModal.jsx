@@ -17,19 +17,21 @@ export const DEFAULT_MONTHLY_BUDGET = {
   tokoLimit: 1000000,
   allocations: {
     // Pengeluaran Pribadi (100% dari personalLimit)
-    'Makanan Pokok': 30,
-    'Cemilan & Minuman': 8,
-    Cemilan: 8,
-    'Transport & Bensin': 12,
-    'Tanggungan & Keluarga': 15,
-    Tanggungan: 15,
-    'Sedekah & Sosial': 7,
-    'Pulsa, Kuota & Internet': 8,
-    'Tagihan & Utilitas': 8,
-    Tagihan: 8,
-    'Kesehatan & Perawatan': 5,
-    'Kebutuhan Sekunder': 4,
-    'Hiburan & Hobi': 3,
+    'Makanan Pokok': 25,
+    'Bahan Dapur & Sembako': 15,
+    'Cemilan & Minuman': 6,
+    Cemilan: 6,
+    'Transport & Bensin': 10,
+    'Tanggungan & Keluarga': 7,
+    Tanggungan: 7,
+    'Tanggungan Bulanan & Cicilan': 12,
+    'Sedekah & Sosial': 5,
+    'Pulsa, Kuota & Internet': 6,
+    'Tagihan & Utilitas': 6,
+    Tagihan: 6,
+    'Kesehatan & Perawatan': 4,
+    'Kebutuhan Sekunder': 2,
+    'Hiburan & Hobi': 2,
     // Operasional Toko (100% dari tokoLimit)
     'Ongkir & Packing': 15,
     'Bahan Servis & Konsumabel': 35,
@@ -97,6 +99,8 @@ const MonthlyBudgetModal = ({
   onClose,
   monthKey,
   monthLabel,
+  availableMonths = [],
+  onChangeMonth,
   budget,
   onSaveBudget,
 }) => {
@@ -446,11 +450,29 @@ const MonthlyBudgetModal = ({
           <X size={16} />
         </button>
 
-        <div className="flex items-center gap-2 text-indigo-400">
-          <CalendarRange size={18} />
-          <h3 className="font-display text-lg font-bold text-slate-50">
-            Batas Bulanan {monthLabel ? `• ${monthLabel}` : ''}
-          </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
+          <div className="flex items-center gap-2 text-indigo-400">
+            <CalendarRange size={18} />
+            <h3 className="font-display text-lg font-bold text-slate-50">
+              Batas Bulanan
+            </h3>
+          </div>
+          {availableMonths.length > 0 && onChangeMonth && (
+            <select
+              value={monthKey || ''}
+              onChange={(e) => {
+                const found = availableMonths.find((m) => m.key === e.target.value);
+                if (found) onChangeMonth(found.key, found.label);
+              }}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-indigo-300 focus:border-indigo-500 focus:outline-none"
+            >
+              {availableMonths.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
         <p className="mt-1 text-xs text-slate-400">
           Dipisah antara <span className="text-rose-300 font-semibold">Pengeluaran Pribadi</span> dan{' '}

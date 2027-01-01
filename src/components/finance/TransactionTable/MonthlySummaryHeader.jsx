@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarRange, ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { FINANCE_SUBCATEGORIES, isDailySubcategory } from '../../../lib/financeCategories';
 import IconHint from '../../IconHint';
 import SubcategoryIcon from '../assets/SubcategoryIcon';
@@ -11,7 +11,6 @@ const TOKO_MONTHLY_SUBS = FINANCE_SUBCATEGORIES.toko['pengeluaran operasional'];
 const TOKO_OPS_SET = new Set(TOKO_MONTHLY_SUBS.map((s) => s.toLowerCase()));
 
 const MonthlySummaryHeader = ({
-  monthKey,
   monthYear,
   netMonthly,
   monthlyExpenseSubs = {},
@@ -20,8 +19,6 @@ const MonthlySummaryHeader = ({
   activeSub,
   onSelectSub,
   monthlyBudget,
-  onOpenDailyBudget,
-  onOpenMonthlyBudget,
   onOpenStatusDetail,
 }) => {
   const expenseEntries = Object.entries(monthlyExpenseSubs);
@@ -81,94 +78,56 @@ const MonthlySummaryHeader = ({
           <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest truncate">
             {monthYear}
           </span>
-
-          {/* 2 Ikon Ring Total Pengeluaran Bulanan: Pribadi & Operasional Toko */}
-          <div className="flex items-center gap-1 ml-1">
-            <IconHint
-              title={`Total Pribadi • ${personalSum.totalPct}%`}
-              description={`${formatIDR(personalSum.totalSpent)} / Batas ${formatIDR(personalSum.totalLimit)}. Klik untuk rincian.`}
-            >
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenStatusDetail?.({
-                    title: 'Pengeluaran Pribadi Bulanan',
-                    subtitle: monthYear,
-                    groupType: 'personal',
-                    ...personalSum,
-                  });
-                }}
-                aria-label={`Rincian pengeluaran pribadi ${monthYear}`}
-                className="rounded-full p-0.5 hover:bg-white/10 transition-colors"
-              >
-                <GroupRingIcon type="personal" percent={personalSum.totalPct} size={26} />
-              </button>
-            </IconHint>
-
-            <IconHint
-              title={`Total Ops Toko • ${tokoSum.totalPct}%`}
-              description={`${formatIDR(tokoSum.totalSpent)} / Batas ${formatIDR(tokoSum.totalLimit)}. Klik untuk rincian.`}
-            >
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenStatusDetail?.({
-                    title: 'Operasional Toko Bulanan',
-                    subtitle: monthYear,
-                    groupType: 'toko',
-                    ...tokoSum,
-                  });
-                }}
-                aria-label={`Rincian operasional toko ${monthYear}`}
-                className="rounded-full p-0.5 hover:bg-white/10 transition-colors"
-              >
-                <GroupRingIcon type="toko" percent={tokoSum.totalPct} size={26} />
-              </button>
-            </IconHint>
-          </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {onOpenDailyBudget && (
-            <IconHint
-              title={`Batas Harian • ${monthYear}`}
-              description={`Atur batas pengeluaran harian khusus bulan ${monthYear}`}
-              align="right"
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* 2 Ikon Ring Total Pengeluaran Bulanan (Rata Kanan di sebelah Net) */}
+          <IconHint
+            title={`Total Pribadi • ${personalSum.totalPct}%`}
+            description={`${formatIDR(personalSum.totalSpent)} / Batas ${formatIDR(personalSum.totalLimit)}. Klik untuk rincian.`}
+            align="right"
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenStatusDetail?.({
+                  title: 'Pengeluaran Pribadi Bulanan',
+                  subtitle: monthYear,
+                  groupType: 'personal',
+                  ...personalSum,
+                });
+              }}
+              aria-label={`Rincian pengeluaran pribadi ${monthYear}`}
+              className="rounded-full p-0.5 hover:bg-white/10 transition-colors"
             >
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenDailyBudget(monthKey, monthYear);
-                }}
-                aria-label={`Atur batas harian ${monthYear}`}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 text-cyan-300 hover:border-cyan-400 hover:text-cyan-200 transition-colors"
-              >
-                <SlidersHorizontal size={13} />
-              </button>
-            </IconHint>
-          )}
-          {onOpenMonthlyBudget && (
-            <IconHint
-              title={`Batas Bulanan • ${monthYear}`}
-              description={`Atur batas pengeluaran bulanan khusus bulan ${monthYear}`}
-              align="right"
+              <GroupRingIcon type="personal" percent={personalSum.totalPct} size={25} />
+            </button>
+          </IconHint>
+
+          <IconHint
+            title={`Total Ops Toko • ${tokoSum.totalPct}%`}
+            description={`${formatIDR(tokoSum.totalSpent)} / Batas ${formatIDR(tokoSum.totalLimit)}. Klik untuk rincian.`}
+            align="right"
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenStatusDetail?.({
+                  title: 'Operasional Toko Bulanan',
+                  subtitle: monthYear,
+                  groupType: 'toko',
+                  ...tokoSum,
+                });
+              }}
+              aria-label={`Rincian operasional toko ${monthYear}`}
+              className="rounded-full p-0.5 hover:bg-white/10 transition-colors"
             >
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenMonthlyBudget(monthKey, monthYear);
-                }}
-                aria-label={`Atur batas pengeluaran ${monthYear}`}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 text-indigo-300 hover:border-indigo-400 hover:text-indigo-200 transition-colors"
-              >
-                <CalendarRange size={13} />
-              </button>
-            </IconHint>
-          )}
+              <GroupRingIcon type="toko" percent={tokoSum.totalPct} size={25} />
+            </button>
+          </IconHint>
+
           <span
             className={`text-[9px] font-black px-2 py-0.5 rounded-md ${
               netMonthly >= 0

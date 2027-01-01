@@ -17,8 +17,8 @@ const ALL_DAILY_SUBS = [...PERSONAL_DAILY_SUBS, ...TOKO_DAILY_SUBS];
 
 export const DEFAULT_DAILY_BUDGET = {
   dailyLimit: 100000,
-  personalLimit: 70000,
-  tokoLimit: 30000,
+  personalLimit: 80000,
+  tokoLimit: 20000,
   allocations: {
     // Pribadi Harian (100% dari personalLimit)
     'Makanan Pokok': 50,
@@ -28,8 +28,7 @@ export const DEFAULT_DAILY_BUDGET = {
     Tanggungan: 20,
     'Sedekah & Sosial': 15,
     // Operasional Toko Harian (100% dari tokoLimit)
-    'Ongkir & Packing': 35,
-    'Bahan Servis & Konsumabel': 65,
+    'Ongkir & Packing': 100,
   },
   rpLimits: {},
   locks: {},
@@ -90,6 +89,8 @@ const DailyBudgetModal = ({
   onClose,
   monthKey,
   monthLabel,
+  availableMonths = [],
+  onChangeMonth,
   budget,
   onSaveBudget,
 }) => {
@@ -422,14 +423,32 @@ const DailyBudgetModal = ({
           <X size={16} />
         </button>
 
-        <div className="flex items-center gap-2 text-cyan-400">
-          <SlidersHorizontal size={18} />
-          <h3 className="font-display text-lg font-bold text-slate-50">
-            Batas Harian {monthLabel ? `• ${monthLabel}` : ''}
-          </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
+          <div className="flex items-center gap-2 text-cyan-400">
+            <SlidersHorizontal size={18} />
+            <h3 className="font-display text-lg font-bold text-slate-50">
+              Batas Harian
+            </h3>
+          </div>
+          {availableMonths.length > 0 && onChangeMonth && (
+            <select
+              value={monthKey || ''}
+              onChange={(e) => {
+                const found = availableMonths.find((m) => m.key === e.target.value);
+                if (found) onChangeMonth(found.key, found.label);
+              }}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-cyan-300 focus:border-cyan-500 focus:outline-none"
+            >
+              {availableMonths.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
         <p className="mt-1 text-xs text-slate-400">
-          Khusus pengeluaran harian (Bensin, Pulsa, Listrik, Tagihan masuk ke Batas Bulanan). Dipisah antara Pribadi dan Operasional Toko.
+          Khusus pengeluaran harian (Sembako, Bensin, Bahan Servis, Cicilan, Tagihan masuk ke Batas Bulanan). Dipisah antara Pribadi dan Operasional Toko.
         </p>
 
         <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-950/80 px-3.5 py-2.5">

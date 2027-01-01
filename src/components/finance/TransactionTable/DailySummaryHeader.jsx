@@ -101,67 +101,69 @@ const DailySummaryHeader = ({
               })}
             </span>
           </div>
-
-          {/* 2 Ikon Ring Total Harian (khusus pengeluaran harian Pribadi & Ops Toko) */}
-          <div className="flex items-center gap-1 ml-1">
-            <IconHint
-              title={`Harian Pribadi • ${personalSum.totalPct}%`}
-              description={`${formatIDR(personalSum.totalSpent)} / Batas ${formatIDR(personalSum.totalLimit)}. Klik untuk rincian.`}
-            >
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenStatusDetail?.({
-                    title: 'Pengeluaran Harian Pribadi',
-                    subtitle: dateLabel,
-                    groupType: 'personal',
-                    ...personalSum,
-                  });
-                }}
-                aria-label={`Rincian harian pribadi ${dateLabel}`}
-                className="rounded-full p-0.5 hover:bg-white/10 transition-colors"
-              >
-                <GroupRingIcon type="personal" percent={personalSum.totalPct} size={25} />
-              </button>
-            </IconHint>
-
-            <IconHint
-              title={`Harian Ops Toko • ${tokoSum.totalPct}%`}
-              description={`${formatIDR(tokoSum.totalSpent)} / Batas ${formatIDR(tokoSum.totalLimit)}. Klik untuk rincian.`}
-            >
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenStatusDetail?.({
-                    title: 'Operasional Toko Harian',
-                    subtitle: dateLabel,
-                    groupType: 'toko',
-                    ...tokoSum,
-                  });
-                }}
-                aria-label={`Rincian harian operasional toko ${dateLabel}`}
-                className="rounded-full p-0.5 hover:bg-white/10 transition-colors"
-              >
-                <GroupRingIcon type="toko" percent={tokoSum.totalPct} size={25} />
-              </button>
-            </IconHint>
-          </div>
         </div>
 
-        <div
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[10px] font-black transition-all ${
-            data.netDaily >= 0
-              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-              : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
-          }`}
-        >
-          {data.netDaily >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-          <span className="opacity-60 text-[8px] uppercase tracking-tighter hidden md:inline">
-            Net
-          </span>
-          {data.netDaily < 0 ? '-' : '+'} {formatIDR(data.netDaily)}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* 2 Ikon Ring Total Harian (Rata Kanan di sebelah Net) */}
+          <IconHint
+            title={`Harian Pribadi • ${personalSum.totalPct}%`}
+            description={`${formatIDR(personalSum.totalSpent)} / Batas ${formatIDR(personalSum.totalLimit)}. Klik untuk rincian.`}
+            align="right"
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenStatusDetail?.({
+                  title: 'Pengeluaran Harian Pribadi',
+                  subtitle: dateLabel,
+                  groupType: 'personal',
+                  ...personalSum,
+                });
+              }}
+              aria-label={`Rincian harian pribadi ${dateLabel}`}
+              className="rounded-full p-0.5 hover:bg-white/10 transition-colors"
+            >
+              <GroupRingIcon type="personal" percent={personalSum.totalPct} size={25} />
+            </button>
+          </IconHint>
+
+          <IconHint
+            title={`Harian Ops Toko • ${tokoSum.totalPct}%`}
+            description={`${formatIDR(tokoSum.totalSpent)} / Batas ${formatIDR(tokoSum.totalLimit)}. Klik untuk rincian.`}
+            align="right"
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenStatusDetail?.({
+                  title: 'Operasional Toko Harian',
+                  subtitle: dateLabel,
+                  groupType: 'toko',
+                  ...tokoSum,
+                });
+              }}
+              aria-label={`Rincian harian operasional toko ${dateLabel}`}
+              className="rounded-full p-0.5 hover:bg-white/10 transition-colors"
+            >
+              <GroupRingIcon type="toko" percent={tokoSum.totalPct} size={25} />
+            </button>
+          </IconHint>
+
+          <div
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[10px] font-black transition-all ${
+              data.netDaily >= 0
+                ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
+            }`}
+          >
+            {data.netDaily >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+            <span className="opacity-60 text-[8px] uppercase tracking-tighter hidden md:inline">
+              Net
+            </span>
+            {data.netDaily < 0 ? '-' : '+'} {formatIDR(data.netDaily)}
+          </div>
         </div>
       </div>
 
