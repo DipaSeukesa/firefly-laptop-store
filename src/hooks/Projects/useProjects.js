@@ -82,7 +82,7 @@ export const useProjects = () => {
         supabase
           .from('assets')
           .select(
-            'id, nama_barang, kode_unit, qty, lokasi_penyimpanan, kondisi, harga_modal, kategori_layer'
+            'id, nama_barang, kode_unit, qty, lokasi_penyimpanan, kondisi, status_barang, harga_modal, kategori_layer'
           )
           .order('nama_barang'),
       ]);

@@ -51,17 +51,24 @@ export const resolveToolStatus = (tool, assets = []) => {
   if (!matched) {
     return {
       available: false,
+      inTransit: false,
       stockQty: 0,
+      actualCost: 0,
       location: '-',
       condition: 'Belum ada di Gudang Aset',
     };
   }
 
   const stockQty = Number(matched.qty) || 0;
+  const inTransit = matched.status_barang === 'Dalam Pengiriman';
   return {
-    available: stockQty >= (Number(tool.qty_needed) || 1),
+    available: !inTransit && stockQty >= (Number(tool.qty_needed) || 1),
+    inTransit,
     stockQty,
-    location: matched.lokasi_penyimpanan || 'Belum ditempatkan',
+    actualCost: Number(matched.harga_modal) || 0,
+    location: inTransit
+      ? 'Dalam Pengiriman'
+      : matched.lokasi_penyimpanan || 'Belum ditempatkan',
     condition: matched.kondisi || 'Bagus',
   };
 };

@@ -20,10 +20,13 @@ import MonthlyBudgetModal, {
   DEFAULT_MONTHLY_BUDGET,
 } from './MonthlyBudgetModal';
 import BudgetStatusModal from './BudgetStatusModal';
+import AssetArrivalModal from './AssetArrivalModal';
 
 const TransactionTable = ({
   transactions,
   wallets,
+  linkedAssetsByFinanceId = {},
+  onRefreshAssets,
   setShowModal,
   handleEdit,
   handleDelete,
@@ -42,6 +45,7 @@ const TransactionTable = ({
   const [dailyModalTarget, setDailyModalTarget] = useState(null); // { monthKey, monthLabel }
   const [monthlyModalTarget, setMonthlyModalTarget] = useState(null); // { monthKey, monthLabel }
   const [statusModalPayload, setStatusModalPayload] = useState(null);
+  const [arrivalTarget, setArrivalTarget] = useState(null);
   const [globalDailyRowId, setGlobalDailyRowId] = useState(null);
   const [dailyRowIds, setDailyRowIds] = useState({});
   const [monthlyRowIds, setMonthlyRowIds] = useState({});
@@ -442,9 +446,11 @@ const TransactionTable = ({
                                   key={t.id}
                                   t={t}
                                   wallets={wallets}
+                                  linkedAsset={linkedAssetsByFinanceId[t.id]}
                                   handleEdit={handleEdit}
                                   handleDelete={handleDelete}
                                   onPreviewImage={setPreviewImage}
+                                  onConfirmArrival={setArrivalTarget}
                                 />
                               ))}
                             </div>
@@ -548,6 +554,13 @@ const TransactionTable = ({
         isOpen={Boolean(statusModalPayload)}
         onClose={() => setStatusModalPayload(null)}
         payload={statusModalPayload}
+      />
+
+      <AssetArrivalModal
+        isOpen={Boolean(arrivalTarget)}
+        asset={arrivalTarget}
+        onClose={() => setArrivalTarget(null)}
+        onConfirmed={onRefreshAssets}
       />
     </div>
   );

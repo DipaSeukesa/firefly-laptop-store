@@ -141,6 +141,39 @@ const ManualFormSection = ({
           </div>
         )}
 
+      {/* Status Pengiriman Aset (khusus Pembelian Aset Toko) */}
+      {formData.kategori === 'pembelian aset' && (
+        <div className="rounded-2xl border border-cyan-500/25 bg-slate-900/70 p-3 space-y-2">
+          <label className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block">
+            Status Barang di Gudang Aset
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { value: 'Dalam Pengiriman', label: '🚚 Dalam Pengiriman' },
+              { value: 'Tersedia', label: '✅ Sudah Sampai' },
+            ].map((opt) => {
+              const active = (formData.asset_status || 'Dalam Pengiriman') === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setFormData({ ...formData, asset_status: opt.value })}
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
+                    active
+                      ? opt.value === 'Dalam Pengiriman'
+                        ? 'border-amber-400 bg-amber-500/15 text-amber-300'
+                        : 'border-emerald-400 bg-emerald-500/15 text-emerald-300'
+                      : 'border-slate-700 bg-slate-800/70 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Alur Dompet */}
       <div className="grid grid-cols-2 gap-3">
         <div>

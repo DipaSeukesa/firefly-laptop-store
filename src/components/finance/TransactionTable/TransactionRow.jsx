@@ -3,9 +3,19 @@ import { ArrowRight, Pencil, Trash2 } from 'lucide-react';
 import IconHint from '../../IconHint';
 import { formatIDR, formatWitaAndGmt } from './formatters';
 
-const TransactionRow = ({ t, wallets, handleEdit, handleDelete, onPreviewImage }) => {
+const TransactionRow = ({
+  t,
+  wallets,
+  linkedAsset,
+  handleEdit,
+  handleDelete,
+  onPreviewImage,
+  onConfirmArrival,
+}) => {
   const isPemasukan = (t.kategori || '').toLowerCase().includes('pemasukan');
   const isTransfer = t.dari_wallet_id && t.ke_wallet_id;
+  const isAssetTx = String(t.kategori || '').trim().toLowerCase() === 'pembelian aset';
+  const isInTransit = linkedAsset?.status_barang === 'Dalam Pengiriman';
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-12 px-4 py-3 md:py-2.5 hover:bg-white/[0.01] transition-all group gap-2 md:gap-0 items-center">
@@ -61,6 +71,22 @@ const TransactionRow = ({ t, wallets, handleEdit, handleDelete, onPreviewImage }
               <span className="text-[10px] text-slate-400 font-medium italic truncate">
                 {t.sub_kategori}
               </span>
+            )}
+            {isAssetTx && linkedAsset && (
+              isInTransit ? (
+                <button
+                  type="button"
+                  onClick={() => onConfirmArrival && onConfirmArrival(linkedAsset)}
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-[1px] text-[10px] font-bold text-amber-300 hover:bg-amber-500 hover:text-slate-950 transition-colors"
+                  title="Klik untuk konfirmasi barang sudah sampai"
+                >
+                  <span>🚚 Dalam Pengiriman • Konfirmasi</span>
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-[1px] text-[10px] font-bold text-emerald-300">
+                  ✅ Di Aset ({linkedAsset.lokasi_penyimpanan || 'Tersedia'})
+                </span>
+              )
             )}
             {formatWitaAndGmt(t.created_at) && (
               <span className="font-mono text-[10px] text-slate-400">

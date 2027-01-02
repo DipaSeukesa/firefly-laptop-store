@@ -234,6 +234,10 @@ const ProjectToolsSection = ({ tools = [], assets = [], onAddTool, onRemoveTool 
                         <CheckCircle2 size={11} />
                         ADA DI ASET ({status.stockQty})
                       </span>
+                    ) : status.inTransit ? (
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-300">
+                        🚚 SUDAH DIBELI (PENGIRIMAN)
+                      </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-400">
                         <AlertTriangle size={11} />
@@ -251,8 +255,12 @@ const ProjectToolsSection = ({ tools = [], assets = [], onAddTool, onRemoveTool 
                       <MapPin size={12} className="text-cyan-400" />
                       Lokasi: {status.location}
                     </span>
-                    {Number(tool.est_cost) > 0 && (
-                      <span className="font-mono">Est: {formatRupiah(tool.est_cost)}</span>
+                    {(status.actualCost > 0 || Number(tool.est_cost) > 0) && (
+                      <span className="font-mono text-emerald-300/90">
+                        {status.actualCost > 0
+                          ? `Modal: ${formatRupiah(status.actualCost)}`
+                          : `Est: ${formatRupiah(tool.est_cost)}`}
+                      </span>
                     )}
                   </div>
                 </div>

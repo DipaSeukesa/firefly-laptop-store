@@ -28,18 +28,20 @@ const ProjectDetailPanel = ({
 }) => {
   const [showEditModal, setShowEditModal] = useState(false);
   const missingToolsSummary = useMemo(() => {
-    if (!project) return { missingCount: 0, missingCost: 0 };
+    if (!project) return { missingCount: 0, inTransitCount: 0, missingCost: 0 };
     return (project.tools || []).reduce(
       (acc, tool) => {
         const status = resolveToolStatus(tool, assets);
-        if (!status.available) {
+        if (status.inTransit) {
+          acc.inTransitCount += 1;
+        } else if (!status.available) {
           const shortfall = Math.max(1, (Number(tool.qty_needed) || 1) - status.stockQty);
           acc.missingCount += 1;
           acc.missingCost += shortfall * (Number(tool.est_cost) || 0);
         }
         return acc;
       },
-      { missingCount: 0, missingCost: 0 }
+      { missingCount: 0, inTransitCount: 0, missingCost: 0 }
     );
   }, [project, assets]);
 
@@ -162,6 +164,11 @@ const ProjectDetailPanel = ({
           <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-950/80 px-2.5 py-1 font-mono text-slate-300">
             <Wrench size={12} className="text-cyan-400 shrink-0" />
             <span>{totalTools} alat</span>
+            {missingToolsSummary.inTransitCount > 0 && (
+              <span className="text-sky-300 font-bold">
+                • {missingToolsSummary.inTransitCount} dikirim
+              </span>
+            )}
             {missingToolsSummary.missingCount > 0 && (
               <span className="text-amber-400 font-bold">
                 • {missingToolsSummary.missingCount} kurang (

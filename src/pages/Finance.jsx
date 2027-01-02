@@ -38,6 +38,7 @@ const Finance = () => {
   // --- [1] STATE ---
   const [transactions, setTransactions] = useState([]);
   const [wallets, setWallets] = useState([]);
+  const [linkedAssetsByFinanceId, setLinkedAssetsByFinanceId] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasOlderMonths, setHasOlderMonths] = useState(false);
@@ -59,7 +60,8 @@ const Finance = () => {
     sub_kategori: '',
     dari_wallet_id: '',
     ke_wallet_id: '',
-    foto_url: ''
+    foto_url: '',
+    asset_status: 'Dalam Pengiriman',
   });
 
   // --- [2] TOUCH SWIPE LOGIC ---
@@ -112,13 +114,24 @@ const Finance = () => {
         ]);
 
       if (walletData) setWallets(walletData);
-      if (financeData) setTransactions(financeData);
+      if (financeData) {
+        setTransactions(financeData);
+        const assetIds = financeData.filter(isAssetPurchase).map((f) => f.id);
+        const linkedMap = await fetchLinkedAssetsMap(assetIds);
+        setLinkedAssetsByFinanceId(linkedMap);
+      }
       setHasOlderMonths((olderCheck || []).length > 0);
     } catch (err) {
       console.error("Fetch error:", err);
     } finally {
       setLoading(false);
     }
+  };
+
+  const refreshLinkedAssets = async () => {
+    const assetIds = transactions.filter(isAssetPurchase).map((f) => f.id);
+    const linkedMap = await fetchLinkedAssetsMap(assetIds);
+    setLinkedAssetsByFinanceId(linkedMap);
   };
 
   const loadPreviousMonth = async () => {
@@ -253,7 +266,7 @@ const Finance = () => {
       }
 
       if (savedRecord) {
-        await syncFinanceRecordToAsset(savedRecord);
+        await syncFinanceRecordToAsset(savedRecord, formData.asset_status);
       }
 
       setShowModal(false);
@@ -334,10 +347,12 @@ const Finance = () => {
   };
 
   const handleEdit = (t) => {
+    const linked = linkedAssetsByFinanceId[t.id];
     setFormData({
       id: t.id, keterangan: t.keterangan, jumlah: t.jumlah, kategori: t.kategori, tipe_transaksi: t.tipe_transaksi,
       sub_kategori: t.sub_kategori || '', dari_wallet_id: t.dari_wallet_id || '', ke_wallet_id: t.ke_wallet_id || '',
-      harga_beli: t.harga_beli || 0, fee_transfer: t.fee_transfer || 0, tanggal: t.tanggal, foto_url: t.foto_url || ''
+      harga_beli: t.harga_beli || 0, fee_transfer: t.fee_transfer || 0, tanggal: t.tanggal, foto_url: t.foto_url || '',
+      asset_status: linked?.status_barang === 'Tersedia' ? 'Tersedia' : 'Dalam Pengiriman',
     });
     setShowModal(true);
   };
@@ -346,7 +361,7 @@ const Finance = () => {
     setFormData({
       id: null, keterangan: '', jumlah: '', harga_beli: 0, fee_transfer: 0,
       dari_wallet_id: '', ke_wallet_id: '', tipe_transaksi: 'toko', kategori: 'pemasukan penjualan',
-      sub_kategori: '', tanggal: getTodayWitaDate(), foto_url: ''
+      sub_kategori: '', tanggal: getTodayWitaDate(), foto_url: '', asset_status: 'Dalam Pengiriman',
     });
   };
 
@@ -535,6 +550,8 @@ const Finance = () => {
                   <TransactionTable
                     transactions={transactions}
                     wallets={wallets}
+                    linkedAssetsByFinanceId={linkedAssetsByFinanceId}
+                    onRefreshAssets={refreshLinkedAssets}
                     setShowModal={setShowModal}
                     handleEdit={handleEdit}
                     handleDelete={handleDelete}

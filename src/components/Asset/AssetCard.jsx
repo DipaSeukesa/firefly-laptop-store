@@ -162,6 +162,8 @@ const AssetCard = ({
         return 'text-purple-400 bg-purple-500/10 border-purple-500/30';
       case 'Dipakai':
         return 'text-blue-400 bg-blue-500/10 border-blue-500/30';
+      case 'Dalam Pengiriman':
+        return 'text-amber-300 bg-amber-500/15 border-amber-500/35';
       case 'Habis':
       default:
         return 'text-slate-400 bg-slate-800 border-slate-700';
@@ -355,12 +357,35 @@ const AssetCard = ({
               onChange={(e) => onUpdateStatus(asset.id, e.target.value)}
               className={`border rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider outline-none cursor-pointer ${getStatusColor(asset.status_barang)}`}
             >
+              <option value="Dalam Pengiriman" className="bg-slate-900 text-amber-300">Dalam Pengiriman</option>
               <option value="Tersedia" className="bg-slate-900 text-emerald-400">Tersedia</option>
               <option value="Terjual" className="bg-slate-900 text-purple-400">Terjual</option>
               <option value="Dipakai" className="bg-slate-900 text-blue-400">Dipakai</option>
               <option value="Servis" className="bg-slate-900 text-rose-400">Servis</option>
               <option value="Habis" className="bg-slate-900 text-slate-400">Habis</option>
             </select>
+
+            {asset.status_barang === 'Dalam Pengiriman' && (
+              <button
+                type="button"
+                onClick={() => {
+                  onUpdateStatus(asset.id, 'Tersedia');
+                  if (onEditClick) {
+                    onEditClick({
+                      ...asset,
+                      status_barang: 'Tersedia',
+                      lokasi_penyimpanan:
+                        asset.lokasi_penyimpanan === 'Dalam Pengiriman'
+                          ? ''
+                          : asset.lokasi_penyimpanan,
+                    });
+                  }
+                }}
+                className="flex items-center gap-1 text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 hover:bg-emerald-500 hover:text-slate-950 px-2 py-0.5 rounded-md font-bold transition-colors"
+              >
+                <span>✓ Sampai → Atur Lokasi</span>
+              </button>
+            )}
 
             {/* Peringatan Stok Lama */}
             {age > 30 && asset.status_barang === 'Tersedia' && (
