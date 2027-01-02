@@ -40,35 +40,53 @@ export const formatDueDateInfo = (dueDateStr) => {
   return { label, isOverdue, isToday };
 };
 
-// Resolusi status alat terhadap Gudang Aset Supabase secara real-time
+// Resolusi status alat terhadap Gudang Aset Supabase secara real-time (memisahkan stok fisik vs pengiriman)
 export const resolveToolStatus = (tool, assets = []) => {
-  const matched =
-    (tool.asset_id && assets.find((a) => String(a.id) === String(tool.asset_id))) ||
-    assets.find((a) =>
-      (a.nama_barang || '').toLowerCase().includes((tool.name || '').toLowerCase())
-    );
+  const toolNameLower = (tool.name || '').trim().toLowerCase();
+  const matchedList = assets.filter((a) => {
+    if (tool.asset_id && String(a.id) === String(tool.asset_id)) return true;
+    if (!toolNameLower) return false;
+    return (a.nama_barang || '').toLowerCase().includes(toolNameLower);
+  });
 
-  if (!matched) {
+  if (matchedList.length === 0) {
     return {
       available: false,
       inTransit: false,
       stockQty: 0,
+      inTransitQty: 0,
       actualCost: 0,
       location: '-',
       condition: 'Belum ada di Gudang Aset',
     };
   }
 
-  const stockQty = Number(matched.qty) || 0;
-  const inTransit = matched.status_barang === 'Dalam Pengiriman';
+  const readyRows = matchedList.filter(
+    (a) =>
+      a.status_barang !== 'Dalam Pengiriman' &&
+      a.status_barang !== 'Habis' &&
+      a.status_barang !== 'Terjual'
+  );
+  const transitRows = matchedList.filter((a) => a.status_barang === 'Dalam Pengiriman');
+
+  const stockQty = readyRows.reduce((sum, a) => sum + (Number(a.qty) || 0), 0);
+  const inTransitQty = transitRows.reduce((sum, a) => sum + (Number(a.qty) || 0), 0);
+  const needed = Number(tool.qty_needed) || 1;
+  const available = stockQty >= needed;
+  const inTransit = !available && stockQty + inTransitQty >= needed;
+
+  const primaryRow = readyRows[0] || transitRows[0] || matchedList[0];
+
   return {
-    available: !inTransit && stockQty >= (Number(tool.qty_needed) || 1),
+    available,
     inTransit,
     stockQty,
-    actualCost: Number(matched.harga_modal) || 0,
-    location: inTransit
-      ? 'Dalam Pengiriman'
-      : matched.lokasi_penyimpanan || 'Belum ditempatkan',
-    condition: matched.kondisi || 'Bagus',
+    inTransitQty,
+    actualCost: Number(primaryRow?.harga_modal) || 0,
+    location:
+      readyRows.length > 0
+        ? readyRows[0].lokasi_penyimpanan || 'Belum ditempatkan'
+        : 'Dalam Pengiriman',
+    condition: primaryRow?.kondisi || 'Bagus',
   };
 };

@@ -236,12 +236,17 @@ const ProjectToolsSection = ({ tools = [], assets = [], onAddTool, onRemoveTool 
                       </span>
                     ) : status.inTransit ? (
                       <span className="inline-flex items-center gap-1 rounded-lg border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-300">
-                        🚚 SUDAH DIBELI (PENGIRIMAN)
+                        🚚 SUDAH DIBELI ({status.inTransitQty} PENGIRIMAN)
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-400">
                         <AlertTriangle size={11} />
                         PERLU BELI / KURANG
+                      </span>
+                    )}
+                    {status.available && status.inTransitQty > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-300">
+                        +{status.inTransitQty} dikirim
                       </span>
                     )}
                     <span className="font-display text-sm font-bold text-slate-100 break-words">

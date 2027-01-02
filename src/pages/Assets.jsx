@@ -8,6 +8,7 @@ import RealityInsight from '../components/Asset/RealityInsight';
 import AssetStats from '../components/Asset/AssetStats';
 import AssetModal from '../components/Asset/AssetModal';
 import AssetFiltersAndList from '../components/Asset/AssetFiltersAndList';
+import PendingDeliverySection from '../components/Asset/PendingDeliverySection';
 import { getAssetPhoto } from '../components/Asset/AssetCard';
 
 // Import Custom Hook
@@ -104,7 +105,10 @@ const Assets = () => {
       message: needsService > 0 ? `Ada ${needsService} jenis alat (L2) rusak. Operasional terhambat!` : stokLama.length > 0 ? `Rp ${modalMacet.toLocaleString()} modal terhenti di stok lama (>30 hari).` : "Alur aset sangat sehat. Pertahankan!"
     };
 
+    const pendingAssets = assets.filter(a => a.status_barang === 'Dalam Pengiriman');
+
     const filtered = assets.filter(a => {
+      if (a.status_barang === 'Dalam Pengiriman') return false;
       const query = searchQuery.toLowerCase();
       
       // Pencarian di dalam spesifikasi JSON (voltase, ukuran jack, compatible, dll)
@@ -123,7 +127,7 @@ const Assets = () => {
       return matchSearch && matchLayer;
     });
 
-    return { totalModal, potentialProfit, needsService, aiAnalysis, filtered };
+    return { totalModal, potentialProfit, needsService, aiAnalysis, filtered, pendingAssets };
   }, [assets, searchQuery, filterLayer]);
 
   // Handler Increment Stok Cepat (+1 / +N)
@@ -607,6 +611,13 @@ const Assets = () => {
         </div>
 
         <AssetStats stats={stats} />
+
+        <PendingDeliverySection
+          pendingAssets={stats.pendingAssets}
+          allAssets={assets}
+          onRefresh={fetchAssets}
+          onUpdateStatus={updateStatus}
+        />
 
         <AssetFiltersAndList
           filterLayer={filterLayer} setFilterLayer={setFilterLayer}
