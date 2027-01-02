@@ -52,10 +52,10 @@ const ProjectDetailPanel = ({
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Header Detail Project (Ala Microsoft To Do dengan Tombol Back di Mobile) */}
+      {/* Header Detail Project (Baris 1: Back + Tipe + Status + Hapus; Baris 2: Judul & Keterangan Full Width) */}
       <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl">
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             {onBackMobile && (
               <button
                 type="button"
@@ -66,17 +66,9 @@ const ProjectDetailPanel = ({
                 <ArrowLeft size={17} />
               </button>
             )}
-            <div className="min-w-0 flex-1">
-              <span className="font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider text-cyan-400">
-                {project.type}
-              </span>
-              <h2 className="font-display mt-0.5 text-xl sm:text-2xl font-bold text-slate-50 break-words">
-                {project.title}
-              </h2>
-              {project.notes && (
-                <p className="mt-1 text-xs sm:text-sm text-slate-300">{project.notes}</p>
-              )}
-            </div>
+            <span className="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider text-cyan-400 truncate">
+              {project.type}
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -108,6 +100,17 @@ const ProjectDetailPanel = ({
               </button>
             </IconHint>
           </div>
+        </div>
+
+        <div className="mt-3 w-full">
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-50 break-words">
+            {project.title}
+          </h2>
+          {project.notes && (
+            <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed break-words">
+              {project.notes}
+            </p>
+          )}
         </div>
 
         {/* Ringkasan Kekurangan Alat & Estimasi Belanja */}

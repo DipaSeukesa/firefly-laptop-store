@@ -1,7 +1,15 @@
 export const LEGACY_STORAGE_KEY = 'firefly_projects_v1';
 
 export const PROJECT_TYPES = ['Project Utama', 'Servis Klien', 'Refurbish Laptop'];
-export const PROJECT_STATUSES = ['Rencana', 'Berjalan', 'Selesai'];
+export const PROJECT_STATUSES = [
+  'Rencana',
+  'Mengerjakan',
+  'Menunggu Alat',
+  'Review / Tes',
+  'Ditunda',
+  'Selesai',
+  'Berjalan',
+];
 
 export const formatRupiah = (amount) =>
   new Intl.NumberFormat('id-ID', {

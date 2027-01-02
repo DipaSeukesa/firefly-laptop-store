@@ -190,7 +190,6 @@ const Projects = () => {
               filterType={filterType}
               onFilterTypeChange={setFilterType}
               loading={loading}
-              onRefresh={refresh}
             />
           </div>
 
