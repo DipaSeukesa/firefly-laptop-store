@@ -10,6 +10,11 @@ import TransactionArchive from '../components/finance/TransactionArchive';
 import RealityFinance from '../components/finance/RealityFinance';
 import FinanceCashflowChart from '../components/finance/FinanceCashflowChart';
 import { deleteFromCloudinaryByUrl } from '../lib/cloudinary';
+import {
+  isAssetPurchase,
+  syncFinanceBatchToAssets,
+  syncFinanceRecordToAsset,
+} from '../lib/financeAssetSync';
 
 const getTodayWitaDate = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
@@ -231,12 +236,12 @@ const Finance = () => {
     try {
       const saveRecord = async (dataPayload) => {
         if (formData.id) {
-          return supabase.from('finances').update(dataPayload).eq('id', formData.id);
+          return supabase.from('finances').update(dataPayload).eq('id', formData.id).select().single();
         }
-        return supabase.from('finances').insert([dataPayload]);
+        return supabase.from('finances').insert([dataPayload]).select().single();
       };
 
-      const { error } = await saveRecord(payload);
+      const { data: savedRecord, error } = await saveRecord(payload);
       if (error) {
         if (/foto_url/i.test(error.message || '')) {
           alert(
@@ -245,6 +250,10 @@ const Finance = () => {
           return;
         }
         throw error;
+      }
+
+      if (savedRecord) {
+        await syncFinanceRecordToAsset(savedRecord);
       }
 
       setShowModal(false);
@@ -272,7 +281,7 @@ const Finance = () => {
     }));
 
     try {
-      const { error } = await supabase.from('finances').insert(payloads);
+      const { data: savedRows, error } = await supabase.from('finances').insert(payloads).select();
       if (error) {
         if (/foto_url/i.test(error.message || '')) {
           alert(
@@ -281,6 +290,10 @@ const Finance = () => {
           return;
         }
         throw error;
+      }
+
+      if (Array.isArray(savedRows) && savedRows.length > 0) {
+        await syncFinanceBatchToAssets(savedRows);
       }
 
       setShowModal(false);
@@ -293,9 +306,12 @@ const Finance = () => {
 
   const handleDelete = async (id) => {
     const targetTx = transactions.find((t) => t.id === id);
+    const assetWarning = isAssetPurchase(targetTx)
+      ? ' Barang terkait di Gudang Aset juga akan ikut terhapus.'
+      : '';
     const confirmMsg = targetTx?.foto_url
-      ? "Yakin ingin menghapus catatan beserta foto nota di Cloudinary? Saldo akan dikembalikan otomatis."
-      : "Yakin ingin menghapus? Saldo akan dikembalikan otomatis.";
+      ? `Yakin ingin menghapus catatan beserta foto nota di Cloudinary? Saldo akan dikembalikan otomatis.${assetWarning}`
+      : `Yakin ingin menghapus? Saldo akan dikembalikan otomatis.${assetWarning}`;
 
     if (window.confirm(confirmMsg)) {
       try {
