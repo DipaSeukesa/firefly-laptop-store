@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Calendar, Trash2, User, Wallet, Wrench } from 'lucide-react';
+import { ArrowLeft, Calendar, Pencil, Trash2, User, Wallet, Wrench } from 'lucide-react';
 import IconHint from '../IconHint';
+import EditProjectModal from './EditProjectModal';
 import ProjectToolsSection from './ProjectToolsSection';
 import ProjectTasksSection from './ProjectTasksSection';
 import {
@@ -17,6 +18,7 @@ const ProjectDetailPanel = ({
   onBackMobile,
   taskInputRef,
   onChangeStatus,
+  onUpdateProject,
   onDeleteProject,
   onAddTool,
   onRemoveTool,
@@ -24,6 +26,7 @@ const ProjectDetailPanel = ({
   onToggleTask,
   onRemoveTask,
 }) => {
+  const [showEditModal, setShowEditModal] = useState(false);
   const missingToolsSummary = useMemo(() => {
     if (!project) return { missingCount: 0, missingCost: 0 };
     return (project.tools || []).reduce(
@@ -92,6 +95,17 @@ const ProjectDetailPanel = ({
                 </option>
               ))}
             </select>
+
+            <IconHint title="Edit Project" description="Ubah nama, klien, deadline, atau catatan" align="right">
+              <button
+                type="button"
+                onClick={() => setShowEditModal(true)}
+                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-cyan-400 hover:bg-cyan-500/15"
+                aria-label="Edit project"
+              >
+                <Pencil size={15} />
+              </button>
+            </IconHint>
 
             <IconHint
               title="Hapus Project"
@@ -186,6 +200,13 @@ const ProjectDetailPanel = ({
         assets={assets}
         onAddTool={(tool) => onAddTool(project.id, tool)}
         onRemoveTool={(toolId) => onRemoveTool(project.id, toolId)}
+      />
+
+      <EditProjectModal
+        isOpen={showEditModal}
+        project={project}
+        onSave={onUpdateProject}
+        onClose={() => setShowEditModal(false)}
       />
     </div>
   );

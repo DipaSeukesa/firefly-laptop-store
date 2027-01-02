@@ -193,6 +193,31 @@ export const useProjects = () => {
     }
   };
 
+  const updateProject = async (projectId, payload) => {
+    const patch = {
+      title: payload.title.trim(),
+      type: payload.type,
+      status: payload.status || 'Mengerjakan',
+      client_name: (payload.clientName || '').trim(),
+      due_date: payload.dueDate || null,
+      notes: (payload.notes || '').trim(),
+    };
+
+    setProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, ...patch } : p))
+    );
+
+    const { error: updateErr } = await supabase
+      .from('projects')
+      .update(patch)
+      .eq('id', projectId);
+
+    if (updateErr) {
+      await fetchAll();
+      throw updateErr;
+    }
+  };
+
   const deleteProject = async (projectId) => {
     const { error: delErr } = await supabase.from('projects').delete().eq('id', projectId);
     if (delErr) throw delErr;
@@ -339,6 +364,7 @@ export const useProjects = () => {
     refresh: fetchAll,
     createProject,
     updateProjectStatus,
+    updateProject,
     deleteProject,
     addTool,
     removeTool,

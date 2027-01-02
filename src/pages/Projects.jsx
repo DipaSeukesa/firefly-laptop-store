@@ -211,6 +211,7 @@ const Projects = () => {
               onBackMobile={() => setMobileView('list')}
               taskInputRef={taskInputRef}
               onChangeStatus={(id, status) => runAction(() => updateProjectStatus(id, status))}
+              onUpdateProject={(id, payload) => runAction(() => updateProject(id, payload))}
               onDeleteProject={handleDeleteProject}
               onAddTool={(projId, tool) => runAction(() => addTool(projId, tool))}
               onRemoveTool={(projId, toolId) => runAction(() => removeTool(projId, toolId))}
