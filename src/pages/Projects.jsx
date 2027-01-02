@@ -17,6 +17,7 @@ const Projects = () => {
     refresh,
     createProject,
     updateProjectStatus,
+    updateProject,
     deleteProject,
     addTool,
     removeTool,
