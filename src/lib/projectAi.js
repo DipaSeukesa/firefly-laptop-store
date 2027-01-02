@@ -1,5 +1,9 @@
 import { callGeminiWithRotation } from './gemini';
-import { PROJECT_STATUSES, PROJECT_TYPES } from '../components/Projects/projectConstants';
+import {
+  PROJECT_STATUSES,
+  PROJECT_TYPES,
+  getTodayWitaDate,
+} from '../components/Projects/projectConstants';
 
 const normalizeType = (val) => {
   const lower = String(val || '').toLowerCase();
@@ -14,19 +18,30 @@ const normalizeType = (val) => {
 const normalizeStatus = (val) => {
   const lower = String(val || '').toLowerCase();
   if (lower.includes('rencana') || lower.includes('plan')) return 'Rencana';
+  if (lower.includes('mengerjakan') || lower.includes('kerja')) return 'Mengerjakan';
+  if (lower.includes('alat') || lower.includes('tunggu')) return 'Menunggu Alat';
+  if (lower.includes('review') || lower.includes('tes')) return 'Review / Tes';
+  if (lower.includes('tunda') || lower.includes('hold')) return 'Ditunda';
   if (lower.includes('selesai') || lower.includes('done')) return 'Selesai';
   const exact = PROJECT_STATUSES.find((s) => s.toLowerCase() === lower);
-  return exact || 'Berjalan';
+  return exact || 'Mengerjakan';
+};
+
+const normalizeDate = (val) => {
+  if (!val) return '';
+  const match = String(val).match(/^\d{4}-\d{2}-\d{2}$/);
+  return match ? match[0] : '';
 };
 
 /**
- * Mengubah perintah teks / suara menjadi struktur Project + daftar Alat + Checklist Langkah Kerja
+ * Mengubah perintah teks / suara menjadi struktur Project + Klien + Deadline + Alat + Checklist
  */
 export const parseProjectWithGemini = async (userText, assets = [], options = {}) => {
   if (!userText || !userText.trim()) {
     throw new Error('Teks atau ucapan project tidak boleh kosong.');
   }
 
+  const todayStr = getTodayWitaDate();
   const assetContext = (assets || [])
     .slice(0, 120)
     .map(
@@ -36,19 +51,22 @@ export const parseProjectWithGemini = async (userText, assets = [], options = {}
     .join('\n');
 
   const prompt = `Kamu adalah asisten manajemen project toko & lab servis laptop (Firefly Laptop Store & Reality Lab).
+Tanggal hari ini (WITA): ${todayStr}.
 Ubah teks/ucapan user menjadi JSON murni untuk membuat project baru beserta kebutuhan alat dan checklist langkah kerjanya.
 
 ATURAN:
 1. "title": Judul project yang singkat, jelas, dan rapi (Bahasa Indonesia).
 2. "type": Pilih TEPAT SATU dari: "Project Utama", "Servis Klien", "Refurbish Laptop".
-3. "status": Pilih TEPAT SATU dari: "Rencana", "Berjalan", "Selesai" (default "Berjalan" jika tidak disebut).
-4. "notes": Catatan singkat tujuan, keluhan, atau nama klien (boleh kosong "" jika tidak ada).
-5. "tools": Array daftar alat/komponen yang dibutuhkan (jika disebut atau relevan). Tiap item:
+3. "status": Pilih TEPAT SATU dari: "Rencana", "Mengerjakan", "Menunggu Alat", "Review / Tes", "Ditunda", "Selesai" (default "Mengerjakan" jika tidak disebut).
+4. "clientName": Nama klien / pemberi job jika disebut (misal "Pak Udy", "Budi"), atau "" jika tidak disebut.
+5. "dueDate": Format "YYYY-MM-DD" jika user menyebut deadline/target selesai (misal "besok", "lusa", "tanggal 5"), atau null jika tidak disebut.
+6. "notes": Catatan singkat tujuan atau keluhan (boleh kosong "" jika tidak ada).
+7. "tools": Array daftar alat/komponen yang dibutuhkan (jika disebut atau relevan). Tiap item:
    - "assetId": number atau null. Cocokkan dengan DAFTAR GUDANG ASET di bawah jika ada barang yang mirip/sesuai, jika tidak ada isi null.
    - "name": string nama alat/komponen.
    - "qtyNeeded": integer >= 1.
    - "estCost": number estimasi harga satuan (ambil dari modal aset jika cocok, atau angka yang disebut user, atau 0).
-6. "tasks": Array string langkah kerja yang spesifik dan urut (jika user menyebut langkah-langkah atau bisa dipecah dari tugasnya).
+8. "tasks": Array string langkah kerja yang spesifik dan urut (jika user menyebut langkah-langkah atau bisa dipecah dari tugasnya).
 
 DAFTAR GUDANG ASET TERSEDIA:
 ${assetContext || '(Gudang aset kosong)'}
@@ -60,7 +78,9 @@ Balas HANYA JSON murni dengan format:
 {
   "title": "...",
   "type": "Project Utama",
-  "status": "Berjalan",
+  "status": "Mengerjakan",
+  "clientName": "",
+  "dueDate": null,
   "notes": "...",
   "tools": [
     { "assetId": null, "name": "...", "qtyNeeded": 1, "estCost": 0 }
@@ -115,6 +135,8 @@ Balas HANYA JSON murni dengan format:
     title: String(parsed.title || userText.trim().slice(0, 60)).trim(),
     type: normalizeType(parsed.type),
     status: normalizeStatus(parsed.status),
+    clientName: String(parsed.clientName || '').trim(),
+    dueDate: normalizeDate(parsed.dueDate),
     notes: String(parsed.notes || '').trim(),
     tools,
     tasks,

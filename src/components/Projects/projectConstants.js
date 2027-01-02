@@ -18,6 +18,28 @@ export const formatRupiah = (amount) =>
     maximumFractionDigits: 0,
   }).format(Number(amount) || 0);
 
+export const getTodayWitaDate = () =>
+  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' });
+
+export const formatDueDateInfo = (dueDateStr) => {
+  if (!dueDateStr) return null;
+  const todayStr = getTodayWitaDate();
+  const [y, m, d] = String(dueDateStr).split('-').map(Number);
+  if (!y || !m || !d) return null;
+
+  const dateObj = new Date(Date.UTC(y, m - 1, d));
+  const label = dateObj.toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+
+  const isOverdue = dueDateStr < todayStr;
+  const isToday = dueDateStr === todayStr;
+
+  return { label, isOverdue, isToday };
+};
+
 // Resolusi status alat terhadap Gudang Aset Supabase secara real-time
 export const resolveToolStatus = (tool, assets = []) => {
   const matched =

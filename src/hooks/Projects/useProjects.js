@@ -122,7 +122,9 @@ export const useProjects = () => {
       .insert({
         title: payload.title.trim(),
         type: payload.type,
-        status: payload.status || 'Berjalan',
+        status: payload.status || 'Mengerjakan',
+        client_name: (payload.clientName || '').trim(),
+        due_date: payload.dueDate || null,
         notes: (payload.notes || '').trim(),
       })
       .select()
@@ -248,20 +250,41 @@ export const useProjects = () => {
 
     if (insertErr) throw insertErr;
     setProjects((prev) =>
-      prev.map((p) =>
-        p.id === projectId ? { ...p, tasks: [...(p.tasks || []), data] } : p
-      )
+      prev.map((p) => {
+        if (p.id !== projectId) return p;
+        const nextStatus = p.status === 'Selesai' ? 'Mengerjakan' : p.status;
+        return { ...p, status: nextStatus, tasks: [...(p.tasks || []), data] };
+      })
     );
+
+    const target = projects.find((p) => p.id === projectId);
+    if (target?.status === 'Selesai') {
+      await supabase.from('projects').update({ status: 'Mengerjakan' }).eq('id', projectId);
+    }
+
     return data;
   };
 
   const toggleTask = async (projectId, taskId, currentDone) => {
     const nextDone = !currentDone;
+    const targetProject = projects.find((p) => p.id === projectId);
+    const updatedTasks = (targetProject?.tasks || []).map((t) =>
+      t.id === taskId ? { ...t, done: nextDone } : t
+    );
+
+    let nextProjectStatus = targetProject?.status;
+    if (updatedTasks.length > 0 && updatedTasks.every((t) => t.done)) {
+      nextProjectStatus = 'Selesai';
+    } else if (targetProject?.status === 'Selesai' && !nextDone) {
+      nextProjectStatus = 'Mengerjakan';
+    }
+
     setProjects((prev) =>
       prev.map((p) =>
         p.id === projectId
           ? {
               ...p,
+              status: nextProjectStatus || p.status,
               tasks: (p.tasks || []).map((t) =>
                 t.id === taskId ? { ...t, done: nextDone } : t
               ),
@@ -269,6 +292,7 @@ export const useProjects = () => {
           : p
       )
     );
+
     const { error: updateErr } = await supabase
       .from('project_tasks')
       .update({ done: nextDone })
@@ -277,6 +301,17 @@ export const useProjects = () => {
     if (updateErr) {
       await fetchAll();
       throw updateErr;
+    }
+
+    if (nextProjectStatus && nextProjectStatus !== targetProject?.status) {
+      const { error: statusErr } = await supabase
+        .from('projects')
+        .update({ status: nextProjectStatus })
+        .eq('id', projectId);
+      if (statusErr) {
+        await fetchAll();
+        throw statusErr;
+      }
     }
   };
 

@@ -1,10 +1,15 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Trash2, Wallet, Wrench } from 'lucide-react';
+import { ArrowLeft, Calendar, Trash2, User, Wallet, Wrench } from 'lucide-react';
 import IconHint from '../IconHint';
 import ProjectToolsSection from './ProjectToolsSection';
 import ProjectTasksSection from './ProjectTasksSection';
-import { PROJECT_STATUSES, formatRupiah, resolveToolStatus } from './projectConstants';
+import {
+  PROJECT_STATUSES,
+  formatDueDateInfo,
+  formatRupiah,
+  resolveToolStatus,
+} from './projectConstants';
 
 const ProjectDetailPanel = ({
   project,
@@ -50,9 +55,12 @@ const ProjectDetailPanel = ({
     );
   }
 
+  const dueInfo = formatDueDateInfo(project.due_date);
+  const totalTools = (project.tools || []).length;
+
   return (
-    <div className="space-y-4 sm:space-y-5">
-      {/* Header Detail Project (Baris 1: Back + Tipe + Status + Hapus; Baris 2: Judul & Keterangan Full Width) */}
+    <div className="space-y-4">
+      {/* Header Detail Project Ringkas (Judul + Klien + Deadline + Meta Chip Alat) */}
       <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -107,53 +115,63 @@ const ProjectDetailPanel = ({
             {project.title}
           </h2>
           {project.notes && (
-            <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed break-words">
+            <p className="mt-1 text-xs sm:text-sm text-slate-300 leading-relaxed break-words">
               {project.notes}
             </p>
           )}
         </div>
 
-        {/* Ringkasan Kekurangan Alat & Estimasi Belanja */}
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 border-t border-slate-800 pt-3.5">
-          <div className="rounded-2xl border border-slate-800 bg-slate-950/75 p-3">
-            <span className="text-[11px] text-slate-400">Kebutuhan Alat</span>
-            <div className="font-mono mt-0.5 text-base sm:text-lg font-bold text-cyan-400">
-              {(project.tools || []).length} Item
-            </div>
-          </div>
+        {/* Meta Chip Ringkas (Hemat Tempat di Mobile: Klien, Deadline, Info Alat & Belanja) */}
+        <div className="mt-3 flex flex-wrap items-center gap-2 pt-3 border-t border-slate-800/80 text-[11px]">
+          {project.client_name && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-950/80 px-2.5 py-1 font-medium text-slate-200">
+              <User size={12} className="text-cyan-400 shrink-0" />
+              <span>{project.client_name}</span>
+            </span>
+          )}
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-950/75 p-3">
-            <span className="text-[11px] text-slate-400">Kurang / Beli</span>
-            <div
-              className={`font-mono mt-0.5 text-base sm:text-lg font-bold ${
-                missingToolsSummary.missingCount > 0 ? 'text-amber-400' : 'text-emerald-400'
+          {dueInfo && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono font-bold ${
+                dueInfo.isOverdue && project.status !== 'Selesai'
+                  ? 'border-rose-500/40 bg-rose-500/10 text-rose-300'
+                  : dueInfo.isToday && project.status !== 'Selesai'
+                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                  : 'border-slate-700/80 bg-slate-950/80 text-slate-300'
               }`}
             >
-              {missingToolsSummary.missingCount} Item
-            </div>
-          </div>
+              <Calendar size={12} className="shrink-0" />
+              <span>{dueInfo.label}</span>
+            </span>
+          )}
 
-          <div className="col-span-2 sm:col-span-1 rounded-2xl border border-slate-800 bg-slate-950/75 p-3 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <span className="text-[11px] text-slate-400">Estimasi Belanja</span>
-              <div className="font-mono mt-0.5 text-sm sm:text-base font-bold text-slate-100 truncate">
-                {formatRupiah(missingToolsSummary.missingCost)}
-              </div>
-            </div>
-            <IconHint title="Keuangan" description="Catat belanja di Keuangan" align="right">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-950/80 px-2.5 py-1 font-mono text-slate-300">
+            <Wrench size={12} className="text-cyan-400 shrink-0" />
+            <span>{totalTools} alat</span>
+            {missingToolsSummary.missingCount > 0 && (
+              <span className="text-amber-400 font-bold">
+                • {missingToolsSummary.missingCount} kurang (
+                {formatRupiah(missingToolsSummary.missingCost)})
+              </span>
+            )}
+          </span>
+
+          {missingToolsSummary.missingCost > 0 && (
+            <IconHint title="Keuangan" description="Catat belanja alat di Keuangan" align="right">
               <Link
                 to="/finance"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500 hover:text-slate-950"
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 font-semibold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition-colors"
                 aria-label="Catat belanja di Keuangan"
               >
-                <Wallet size={16} />
+                <Wallet size={12} />
+                <span>Catat</span>
               </Link>
             </IconHint>
-          </div>
+          )}
         </div>
       </div>
 
-      {/* Checklist Langkah Kerja */}
+      {/* Checklist Langkah Kerja (Utama) */}
       <ProjectTasksSection
         tasks={project.tasks || []}
         inputRef={taskInputRef}

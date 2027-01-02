@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
-import { FolderKanban, ListTodo, Search, SlidersHorizontal } from 'lucide-react';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  FolderKanban,
+  ListTodo,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
 import IconHint from '../IconHint';
-import { PROJECT_TYPES } from './projectConstants';
+import { PROJECT_TYPES, formatDueDateInfo } from './projectConstants';
 
 const ProjectListSidebar = ({
   projects,
@@ -14,10 +22,89 @@ const ProjectListSidebar = ({
   loading,
 }) => {
   const [showFilter, setShowFilter] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(false);
+
+  const activeProjects = projects.filter((p) => p.status !== 'Selesai');
+  const completedProjects = projects.filter((p) => p.status === 'Selesai');
+
+  const renderProjectRow = (proj, isCompleted = false) => {
+    const isSelected = activeProjectId === proj.id;
+    const toolCount = (proj.tools || []).length;
+    const tasks = proj.tasks || [];
+    const pendingTasks = tasks.filter((t) => !t.done).length;
+    const badgeCount = isCompleted
+      ? tasks.length || toolCount
+      : pendingTasks > 0
+      ? pendingTasks
+      : tasks.length || toolCount;
+    const dueInfo = formatDueDateInfo(proj.due_date);
+
+    return (
+      <button
+        key={proj.id}
+        type="button"
+        onClick={() => onSelectProject(proj.id)}
+        className={`w-full text-left px-4 py-3.5 flex items-center justify-between gap-3 transition-colors ${
+          isSelected
+            ? 'bg-cyan-500/10 lg:border-l-2 lg:border-l-cyan-400'
+            : 'hover:bg-slate-800/50 active:bg-slate-800/70'
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          {isCompleted ? (
+            <CheckCircle2 size={18} className="shrink-0 text-emerald-400" />
+          ) : (
+            <ListTodo
+              size={18}
+              className={`shrink-0 ${isSelected ? 'text-cyan-400' : 'text-indigo-400'}`}
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <div
+              className={`font-display text-sm font-semibold truncate ${
+                isCompleted ? 'line-through text-slate-400' : 'text-slate-100'
+              }`}
+            >
+              {proj.title}
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono text-slate-400">
+              <span className="text-cyan-400/90 font-bold">{proj.type}</span>
+              {proj.client_name && (
+                <>
+                  <span>•</span>
+                  <span className="text-slate-300 truncate max-w-[120px]">{proj.client_name}</span>
+                </>
+              )}
+              {dueInfo && !isCompleted && (
+                <>
+                  <span>•</span>
+                  <span
+                    className={
+                      dueInfo.isOverdue
+                        ? 'text-rose-400 font-bold'
+                        : dueInfo.isToday
+                        ? 'text-amber-400 font-bold'
+                        : 'text-slate-400'
+                    }
+                  >
+                    {dueInfo.label}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <span className="shrink-0 font-mono text-xs font-bold text-slate-400 min-w-[20px] text-right">
+          {badgeCount}
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div className="space-y-3">
-      {/* Search + Icon Filter di Kanan (Tanpa Tombol Refresh) */}
+      {/* Search + Icon Filter di Kanan */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3 backdrop-blur-xl space-y-2.5">
         <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
@@ -76,7 +163,7 @@ const ProjectListSidebar = ({
         )}
       </div>
 
-      {/* Daftar Project Ala Microsoft To Do */}
+      {/* Daftar Project Aktif Ala Microsoft To Do */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/80 divide-y divide-slate-800/70 overflow-hidden">
         {loading ? (
           <div className="p-6 text-center text-xs text-slate-400">Memuat daftar project...</div>
@@ -88,56 +175,35 @@ const ProjectListSidebar = ({
               Tekan tombol + di kanan bawah untuk membuat project baru.
             </p>
           </div>
+        ) : activeProjects.length === 0 ? (
+          <div className="p-5 text-center text-xs text-slate-400">
+            Semua project sudah selesai! 🎉
+          </div>
         ) : (
-          projects.map((proj) => {
-            const isSelected = activeProjectId === proj.id;
-            const toolCount = (proj.tools || []).length;
-            const tasks = proj.tasks || [];
-            const pendingTasks = tasks.filter((t) => !t.done).length;
-            const badgeCount = pendingTasks > 0 ? pendingTasks : tasks.length || toolCount;
-
-            return (
-              <button
-                key={proj.id}
-                type="button"
-                onClick={() => onSelectProject(proj.id)}
-                className={`w-full text-left px-4 py-3.5 flex items-center justify-between gap-3 transition-colors ${
-                  isSelected
-                    ? 'bg-cyan-500/10 lg:border-l-2 lg:border-l-cyan-400'
-                    : 'hover:bg-slate-800/50 active:bg-slate-800/70'
-                }`}
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <ListTodo
-                    size={18}
-                    className={`shrink-0 ${isSelected ? 'text-cyan-400' : 'text-indigo-400'}`}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-display text-sm font-semibold text-slate-100 truncate">
-                      {proj.title}
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-2 text-[10px] font-mono text-slate-400">
-                      <span className="text-cyan-400/90 font-bold">{proj.type}</span>
-                      <span>•</span>
-                      <span>{proj.status}</span>
-                      {toolCount > 0 && (
-                        <>
-                          <span>•</span>
-                          <span>{toolCount} alat</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <span className="shrink-0 font-mono text-xs font-bold text-slate-400 min-w-[20px] text-right">
-                  {badgeCount}
-                </span>
-              </button>
-            );
-          })
+          activeProjects.map((proj) => renderProjectRow(proj, false))
         )}
       </div>
+
+      {/* Bagian Lipatan Project Selesai (Ala Microsoft To Do) */}
+      {completedProjects.length > 0 && (
+        <div className="rounded-2xl border border-slate-800/80 bg-slate-900/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowCompleted((prev) => !prev)}
+            className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-bold text-slate-300 hover:bg-slate-800/40 transition-colors"
+          >
+            <span className="inline-flex items-center gap-2">
+              {showCompleted ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              <span>Selesai ({completedProjects.length})</span>
+            </span>
+          </button>
+          {showCompleted && (
+            <div className="divide-y divide-slate-800/70 border-t border-slate-800/70">
+              {completedProjects.map((proj) => renderProjectRow(proj, true))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

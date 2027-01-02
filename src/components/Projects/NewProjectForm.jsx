@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
-import { CheckSquare, Wrench, X } from 'lucide-react';
+import { Calendar, CheckSquare, User, Wrench, X } from 'lucide-react';
 import ProjectAiSection from './ProjectAiSection';
 import { PROJECT_STATUSES, PROJECT_TYPES, formatRupiah } from './projectConstants';
 
+const INITIAL_FORM = {
+  title: '',
+  type: 'Project Utama',
+  status: 'Mengerjakan',
+  clientName: '',
+  dueDate: '',
+  notes: '',
+};
+
 const NewProjectForm = ({ assets = [], onSubmit, onCancel, submitting }) => {
-  const [form, setForm] = useState({
-    title: '',
-    type: 'Project Utama',
-    status: 'Berjalan',
-    notes: '',
-  });
+  const [form, setForm] = useState(INITIAL_FORM);
   const [draftTools, setDraftTools] = useState([]);
   const [draftTasks, setDraftTasks] = useState([]);
 
@@ -17,7 +21,9 @@ const NewProjectForm = ({ assets = [], onSubmit, onCancel, submitting }) => {
     setForm({
       title: result.title || '',
       type: result.type || 'Project Utama',
-      status: result.status || 'Berjalan',
+      status: result.status || 'Mengerjakan',
+      clientName: result.clientName || '',
+      dueDate: result.dueDate || '',
       notes: result.notes || '',
     });
     setDraftTools(result.tools || []);
@@ -32,38 +38,33 @@ const NewProjectForm = ({ assets = [], onSubmit, onCancel, submitting }) => {
       tools: draftTools,
       tasks: draftTasks,
     });
-    setForm({ title: '', type: 'Project Utama', status: 'Berjalan', notes: '' });
+    setForm(INITIAL_FORM);
     setDraftTools([]);
     setDraftTasks([]);
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="mb-6 rounded-3xl border border-cyan-500/30 bg-slate-900/85 p-5 backdrop-blur-xl space-y-4"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-base font-bold text-slate-50">Tambah Project Baru</h2>
-      </div>
+    <form onSubmit={handleSubmit} className="space-y-3.5">
+      <h2 className="font-display text-base font-bold text-slate-50 pr-8">Tambah Project Baru</h2>
 
       {/* Asisten Suara & AI */}
       <ProjectAiSection assets={assets} onApplyResult={handleApplyAiResult} />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
         <input
           type="text"
           required
           aria-label="Nama project"
           value={form.title}
           onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-          placeholder="Nama project (misal: Servis ThinkPad / Project IoT)"
-          className="sm:col-span-2 h-11 rounded-xl border border-slate-700 bg-slate-950 px-3.5 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none"
+          placeholder="Nama project (misal: Servis ThinkPad)"
+          className="sm:col-span-2 h-10 rounded-xl border border-slate-700 bg-slate-950 px-3.5 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none"
         />
         <select
           aria-label="Tipe project"
           value={form.type}
           onChange={(e) => setForm((p) => ({ ...p, type: e.target.value }))}
-          className="h-11 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none"
+          className="h-10 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs sm:text-sm text-slate-100 focus:border-cyan-500 focus:outline-none"
         >
           {PROJECT_TYPES.map((t) => (
             <option key={t} value={t}>
@@ -75,7 +76,7 @@ const NewProjectForm = ({ assets = [], onSubmit, onCancel, submitting }) => {
           aria-label="Status project"
           value={form.status}
           onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
-          className="h-11 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none"
+          className="h-10 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs sm:text-sm text-slate-100 focus:border-cyan-500 focus:outline-none"
         >
           {PROJECT_STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -85,13 +86,40 @@ const NewProjectForm = ({ assets = [], onSubmit, onCancel, submitting }) => {
         </select>
       </div>
 
+      {/* Field Opsional: Klien & Deadline */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="relative">
+          <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            aria-label="Nama klien (opsional)"
+            value={form.clientName}
+            onChange={(e) => setForm((p) => ({ ...p, clientName: e.target.value }))}
+            placeholder="Klien / Pemberi Job (opsional)"
+            className="h-10 w-full rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-3 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none"
+          />
+        </div>
+
+        <div className="relative flex items-center rounded-xl border border-slate-700 bg-slate-950 px-3 h-10">
+          <Calendar className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
+          <span className="text-[11px] text-slate-400 mr-2 shrink-0">Deadline:</span>
+          <input
+            type="date"
+            aria-label="Deadline project (opsional)"
+            value={form.dueDate}
+            onChange={(e) => setForm((p) => ({ ...p, dueDate: e.target.value }))}
+            className="flex-1 min-w-0 bg-transparent text-xs text-slate-100 focus:outline-none"
+          />
+        </div>
+      </div>
+
       <textarea
         rows={2}
         aria-label="Catatan project"
         value={form.notes}
         onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
-        placeholder="Catatan singkat tujuan atau klien..."
-        className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none"
+        placeholder="Catatan singkat tujuan atau keluhan (opsional)..."
+        className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs sm:text-sm text-slate-100 focus:border-cyan-500 focus:outline-none"
       />
 
       {/* Preview Draft Alat & Langkah Kerja dari AI */}
@@ -167,7 +195,7 @@ const NewProjectForm = ({ assets = [], onSubmit, onCancel, submitting }) => {
         </div>
       )}
 
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-2 pt-1">
         <button
           type="button"
           onClick={onCancel}
