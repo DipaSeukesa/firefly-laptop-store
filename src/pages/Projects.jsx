@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, FolderKanban, Package, Plus, RefreshCw } from 'lucide-react';
 import IconHint from '../components/IconHint';
-import NewProjectForm from '../components/Projects/NewProjectForm';
+import NewProjectModal from '../components/Projects/NewProjectModal';
 import ProjectListSidebar from '../components/Projects/ProjectListSidebar';
 import ProjectDetailPanel from '../components/Projects/ProjectDetailPanel';
 import { useProjects } from '../hooks/Projects/useProjects';
@@ -26,11 +26,13 @@ const Projects = () => {
   } = useProjects();
 
   const [selectedId, setSelectedId] = useState(null);
+  const [mobileView, setMobileView] = useState('list'); // 'list' | 'detail'
   const [filterType, setFilterType] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showNewForm, setShowNewForm] = useState(false);
+  const [showNewModal, setShowNewModal] = useState(false);
   const [creating, setCreating] = useState(false);
   const [actionError, setActionError] = useState('');
+  const taskInputRef = useRef(null);
 
   useEffect(() => {
     if (!selectedId && projects.length > 0) {
@@ -67,13 +69,19 @@ const Projects = () => {
     }
   };
 
+  const handleSelectProject = (id) => {
+    setSelectedId(id);
+    setMobileView('detail');
+  };
+
   const handleCreateProject = async (form) => {
     setCreating(true);
     try {
       await runAction(async () => {
         const created = await createProject(form);
         setSelectedId(created.id);
-        setShowNewForm(false);
+        setShowNewModal(false);
+        setMobileView('detail');
       });
     } finally {
       setCreating(false);
@@ -84,15 +92,29 @@ const Projects = () => {
     if (!window.confirm('Hapus project ini?')) return;
     await runAction(async () => {
       await deleteProject(id);
-      if (selectedId === id) setSelectedId(null);
+      if (selectedId === id) {
+        setSelectedId(null);
+        setMobileView('list');
+      }
     });
+  };
+
+  const handleMobileFabClick = () => {
+    if (mobileView === 'detail' && activeProject) {
+      if (taskInputRef.current) {
+        taskInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        taskInputRef.current.focus();
+      }
+      return;
+    }
+    setShowNewModal(true);
   };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 overflow-x-hidden">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20">
-        {/* Header Bento */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6 rounded-3xl border border-slate-800 bg-slate-900/80 p-5 backdrop-blur-xl">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-16 sm:pt-20 lg:pt-24 pb-28 lg:pb-20">
+        {/* Header Desktop (Disembunyikan di Mobile agar langsung tampil daftar ala Microsoft To Do) */}
+        <div className="hidden lg:flex flex-wrap items-center justify-between gap-4 mb-6 rounded-3xl border border-slate-800 bg-slate-900/80 p-5 backdrop-blur-xl">
           <div className="flex items-center gap-3.5">
             <IconHint title="Kembali" description="Kembali ke Command Hub" align="left">
               <button
@@ -105,7 +127,7 @@ const Projects = () => {
               </button>
             </IconHint>
             <div>
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-50 flex items-center gap-2">
+              <h1 className="font-display text-2xl font-bold text-slate-50 flex items-center gap-2">
                 <FolderKanban size={22} className="text-amber-400" />
                 Projects &amp; Detail Kebutuhan Alat
               </h1>
@@ -138,8 +160,8 @@ const Projects = () => {
 
             <button
               type="button"
-              onClick={() => setShowNewForm((prev) => !prev)}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2 text-xs sm:text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/20 hover:bg-cyan-400"
+              onClick={() => setShowNewModal(true)}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/20 hover:bg-cyan-400"
             >
               <Plus size={16} />
               Project Baru
@@ -150,49 +172,66 @@ const Projects = () => {
         {(error || actionError) && (
           <div
             role="alert"
-            className="mb-5 rounded-2xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200"
+            className="mb-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200"
           >
             {actionError || error}
           </div>
         )}
 
-        {showNewForm && (
-          <NewProjectForm
-            assets={assets}
-            submitting={creating}
-            onSubmit={handleCreateProject}
-            onCancel={() => setShowNewForm(false)}
-          />
-        )}
-
-        {/* Layout 2 Kolom: Daftar Project + Detail Alat & Checklist */}
+        {/* Layout Master-Detail: Mobile (1 layar per tampilan), Desktop (2 kolom) */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <ProjectListSidebar
-            projects={filteredProjects}
-            activeProjectId={activeProject?.id || null}
-            onSelectProject={setSelectedId}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            filterType={filterType}
-            onFilterTypeChange={setFilterType}
-            loading={loading}
-          />
+          <div className={`lg:col-span-4 ${mobileView === 'detail' ? 'hidden lg:block' : 'block'}`}>
+            <ProjectListSidebar
+              projects={filteredProjects}
+              activeProjectId={activeProject?.id || null}
+              onSelectProject={handleSelectProject}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              filterType={filterType}
+              onFilterTypeChange={setFilterType}
+              loading={loading}
+              onRefresh={refresh}
+            />
+          </div>
 
-          <ProjectDetailPanel
-            project={activeProject}
-            assets={assets}
-            onChangeStatus={(id, status) => runAction(() => updateProjectStatus(id, status))}
-            onDeleteProject={handleDeleteProject}
-            onAddTool={(projId, tool) => runAction(() => addTool(projId, tool))}
-            onRemoveTool={(projId, toolId) => runAction(() => removeTool(projId, toolId))}
-            onAddTask={(projId, text) => runAction(() => addTask(projId, text))}
-            onToggleTask={(projId, taskId, done) =>
-              runAction(() => toggleTask(projId, taskId, done))
-            }
-            onRemoveTask={(projId, taskId) => runAction(() => removeTask(projId, taskId))}
-          />
+          <div className={`lg:col-span-8 ${mobileView === 'list' ? 'hidden lg:block' : 'block'}`}>
+            <ProjectDetailPanel
+              project={activeProject}
+              assets={assets}
+              onBackMobile={() => setMobileView('list')}
+              taskInputRef={taskInputRef}
+              onChangeStatus={(id, status) => runAction(() => updateProjectStatus(id, status))}
+              onDeleteProject={handleDeleteProject}
+              onAddTool={(projId, tool) => runAction(() => addTool(projId, tool))}
+              onRemoveTool={(projId, toolId) => runAction(() => removeTool(projId, toolId))}
+              onAddTask={(projId, text) => runAction(() => addTask(projId, text))}
+              onToggleTask={(projId, taskId, done) =>
+                runAction(() => toggleTask(projId, taskId, done))
+              }
+              onRemoveTask={(projId, taskId) => runAction(() => removeTask(projId, taskId))}
+            />
+          </div>
         </div>
       </main>
+
+      {/* Floating Action Button (+) Khusus Mobile (di atas Bottom Navbar) */}
+      <button
+        type="button"
+        onClick={handleMobileFabClick}
+        aria-label={mobileView === 'detail' ? 'Tambah langkah kerja' : 'Buat project baru'}
+        className="lg:hidden fixed bottom-16 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-cyan-500 text-slate-950 shadow-xl shadow-cyan-500/35 hover:bg-cyan-400 active:scale-95 transition-transform"
+      >
+        <Plus size={24} strokeWidth={2.5} />
+      </button>
+
+      {/* Modal Tambah Project Baru + AI & Mic */}
+      <NewProjectModal
+        isOpen={showNewModal}
+        assets={assets}
+        submitting={creating}
+        onSubmit={handleCreateProject}
+        onClose={() => setShowNewModal(false)}
+      />
     </div>
   );
 };
