@@ -125,11 +125,53 @@ export const useProjects = () => {
         status: payload.status || 'Berjalan',
         notes: (payload.notes || '').trim(),
       })
-      .select('*, project_tools(*), project_tasks(*)')
+      .select()
       .single();
 
     if (insertErr) throw insertErr;
-    const normalized = normalizeProject(data);
+
+    let insertedTools = [];
+    if (Array.isArray(payload.tools) && payload.tools.length > 0) {
+      const { data: toolsData, error: toolsErr } = await supabase
+        .from('project_tools')
+        .insert(
+          payload.tools.map((t) => ({
+            project_id: data.id,
+            asset_id: t.assetId ? Number(t.assetId) : null,
+            name: String(t.name || '').trim(),
+            qty_needed: Math.max(1, Number(t.qtyNeeded) || 1),
+            est_cost: Math.max(0, Number(t.estCost) || 0),
+          }))
+        )
+        .select();
+      if (toolsErr) throw toolsErr;
+      insertedTools = toolsData || [];
+    }
+
+    let insertedTasks = [];
+    if (Array.isArray(payload.tasks) && payload.tasks.length > 0) {
+      const { data: tasksData, error: tasksErr } = await supabase
+        .from('project_tasks')
+        .insert(
+          payload.tasks
+            .map((t) => String(t || '').trim())
+            .filter(Boolean)
+            .map((text) => ({
+              project_id: data.id,
+              text,
+              done: false,
+            }))
+        )
+        .select();
+      if (tasksErr) throw tasksErr;
+      insertedTasks = tasksData || [];
+    }
+
+    const normalized = normalizeProject({
+      ...data,
+      project_tools: insertedTools,
+      project_tasks: insertedTasks,
+    });
     setProjects((prev) => [normalized, ...prev]);
     return normalized;
   };

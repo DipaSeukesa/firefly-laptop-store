@@ -46,7 +46,7 @@ export const getGeminiApiKeys = () => {
 
 let currentKeyCursor = 0;
 
-const callGeminiWithRotation = async (
+export const callGeminiWithRotation = async (
   promptText,
   timeoutMs = 35000,
   imageData = null,

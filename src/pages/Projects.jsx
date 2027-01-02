@@ -158,6 +158,7 @@ const Projects = () => {
 
         {showNewForm && (
           <NewProjectForm
+            assets={assets}
             submitting={creating}
             onSubmit={handleCreateProject}
             onCancel={() => setShowNewForm(false)}

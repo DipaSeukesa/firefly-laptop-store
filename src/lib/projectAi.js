@@ -1,0 +1,123 @@
+import { callGeminiWithRotation } from './gemini';
+import { PROJECT_STATUSES, PROJECT_TYPES } from '../components/Projects/projectConstants';
+
+const normalizeType = (val) => {
+  const lower = String(val || '').toLowerCase();
+  if (lower.includes('servis') || lower.includes('klien')) return 'Servis Klien';
+  if (lower.includes('refurbish') || lower.includes('rakit') || lower.includes('upgrade')) {
+    return 'Refurbish Laptop';
+  }
+  const exact = PROJECT_TYPES.find((t) => t.toLowerCase() === lower);
+  return exact || 'Project Utama';
+};
+
+const normalizeStatus = (val) => {
+  const lower = String(val || '').toLowerCase();
+  if (lower.includes('rencana') || lower.includes('plan')) return 'Rencana';
+  if (lower.includes('selesai') || lower.includes('done')) return 'Selesai';
+  const exact = PROJECT_STATUSES.find((s) => s.toLowerCase() === lower);
+  return exact || 'Berjalan';
+};
+
+/**
+ * Mengubah perintah teks / suara menjadi struktur Project + daftar Alat + Checklist Langkah Kerja
+ */
+export const parseProjectWithGemini = async (userText, assets = [], options = {}) => {
+  if (!userText || !userText.trim()) {
+    throw new Error('Teks atau ucapan project tidak boleh kosong.');
+  }
+
+  const assetContext = (assets || [])
+    .slice(0, 120)
+    .map(
+      (a) =>
+        `- id: ${a.id}, nama: "${a.nama_barang}", stok: ${a.qty || 0}, modal: ${Number(a.harga_modal) || 0}`
+    )
+    .join('\n');
+
+  const prompt = `Kamu adalah asisten manajemen project toko & lab servis laptop (Firefly Laptop Store & Reality Lab).
+Ubah teks/ucapan user menjadi JSON murni untuk membuat project baru beserta kebutuhan alat dan checklist langkah kerjanya.
+
+ATURAN:
+1. "title": Judul project yang singkat, jelas, dan rapi (Bahasa Indonesia).
+2. "type": Pilih TEPAT SATU dari: "Project Utama", "Servis Klien", "Refurbish Laptop".
+3. "status": Pilih TEPAT SATU dari: "Rencana", "Berjalan", "Selesai" (default "Berjalan" jika tidak disebut).
+4. "notes": Catatan singkat tujuan, keluhan, atau nama klien (boleh kosong "" jika tidak ada).
+5. "tools": Array daftar alat/komponen yang dibutuhkan (jika disebut atau relevan). Tiap item:
+   - "assetId": number atau null. Cocokkan dengan DAFTAR GUDANG ASET di bawah jika ada barang yang mirip/sesuai, jika tidak ada isi null.
+   - "name": string nama alat/komponen.
+   - "qtyNeeded": integer >= 1.
+   - "estCost": number estimasi harga satuan (ambil dari modal aset jika cocok, atau angka yang disebut user, atau 0).
+6. "tasks": Array string langkah kerja yang spesifik dan urut (jika user menyebut langkah-langkah atau bisa dipecah dari tugasnya).
+
+DAFTAR GUDANG ASET TERSEDIA:
+${assetContext || '(Gudang aset kosong)'}
+
+TEKS USER:
+"${userText.trim()}"
+
+Balas HANYA JSON murni dengan format:
+{
+  "title": "...",
+  "type": "Project Utama",
+  "status": "Berjalan",
+  "notes": "...",
+  "tools": [
+    { "assetId": null, "name": "...", "qtyNeeded": 1, "estCost": 0 }
+  ],
+  "tasks": ["...", "..."]
+}`;
+
+  const { text: textResponse, provider } = await callGeminiWithRotation(
+    prompt,
+    35000,
+    null,
+    options
+  );
+
+  let jsonStr = textResponse;
+  const blockMatch = textResponse.match(/```json\s*([\s\S]*?)\s*```/i);
+  if (blockMatch) {
+    jsonStr = blockMatch[1];
+  } else {
+    const objMatch = textResponse.match(/\{[\s\S]*\}/);
+    if (objMatch) jsonStr = objMatch[0];
+  }
+
+  const parsed = JSON.parse(jsonStr.trim());
+
+  const tools = Array.isArray(parsed.tools)
+    ? parsed.tools
+        .filter((t) => t && String(t.name || '').trim())
+        .map((t) => {
+          const matchedAsset =
+            (t.assetId && assets.find((a) => String(a.id) === String(t.assetId))) ||
+            assets.find(
+              (a) =>
+                String(a.nama_barang || '').toLowerCase() ===
+                String(t.name || '').trim().toLowerCase()
+            );
+          return {
+            assetId: matchedAsset ? matchedAsset.id : null,
+            name: matchedAsset ? matchedAsset.nama_barang : String(t.name).trim(),
+            qtyNeeded: Math.max(1, Number(t.qtyNeeded) || 1),
+            estCost:
+              Number(t.estCost) || (matchedAsset ? Number(matchedAsset.harga_modal) || 0 : 0),
+          };
+        })
+    : [];
+
+  const tasks = Array.isArray(parsed.tasks)
+    ? parsed.tasks.map((t) => String(t || '').trim()).filter(Boolean)
+    : [];
+
+  return {
+    title: String(parsed.title || userText.trim().slice(0, 60)).trim(),
+    type: normalizeType(parsed.type),
+    status: normalizeStatus(parsed.status),
+    notes: String(parsed.notes || '').trim(),
+    tools,
+    tasks,
+    provider,
+  };
+};
