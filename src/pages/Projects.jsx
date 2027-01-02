@@ -35,6 +35,13 @@ const Projects = () => {
   const taskInputRef = useRef(null);
 
   useEffect(() => {
+    document.body.classList.toggle('project-detail-mobile', mobileView === 'detail');
+    return () => {
+      document.body.classList.remove('project-detail-mobile');
+    };
+  }, [mobileView]);
+
+  useEffect(() => {
     if (!selectedId && projects.length > 0) {
       setSelectedId(projects[0].id);
     } else if (selectedId && projects.length > 0 && !projects.some((p) => p.id === selectedId)) {
@@ -112,7 +119,11 @@ const Projects = () => {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 overflow-x-hidden">
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-16 sm:pt-20 lg:pt-24 pb-28 lg:pb-20">
+      <main
+        className={`max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pb-24 lg:pt-24 lg:pb-20 ${
+          mobileView === 'detail' ? 'pt-3' : 'pt-16 sm:pt-20'
+        }`}
+      >
         {/* Header Desktop (Disembunyikan di Mobile agar langsung tampil daftar ala Microsoft To Do) */}
         <div className="hidden lg:flex flex-wrap items-center justify-between gap-4 mb-6 rounded-3xl border border-slate-800 bg-slate-900/80 p-5 backdrop-blur-xl">
           <div className="flex items-center gap-3.5">
@@ -213,12 +224,14 @@ const Projects = () => {
         </div>
       </main>
 
-      {/* Floating Action Button (+) Khusus Mobile (di atas Bottom Navbar) */}
+      {/* Floating Action Button (+) Khusus Mobile */}
       <button
         type="button"
         onClick={handleMobileFabClick}
         aria-label={mobileView === 'detail' ? 'Tambah langkah kerja' : 'Buat project baru'}
-        className="lg:hidden fixed bottom-16 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-cyan-500 text-slate-950 shadow-xl shadow-cyan-500/35 hover:bg-cyan-400 active:scale-95 transition-transform"
+        className={`lg:hidden fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-cyan-500 text-slate-950 shadow-xl shadow-cyan-500/35 hover:bg-cyan-400 active:scale-95 transition-all ${
+          mobileView === 'detail' ? 'bottom-5' : 'bottom-16'
+        }`}
       >
         <Plus size={24} strokeWidth={2.5} />
       </button>

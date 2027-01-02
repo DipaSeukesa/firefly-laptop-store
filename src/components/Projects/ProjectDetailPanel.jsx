@@ -59,19 +59,19 @@ const ProjectDetailPanel = ({
   const totalTools = (project.tools || []).length;
 
   return (
-    <div className="space-y-4">
-      {/* Header Detail Project Ringkas (Judul + Klien + Deadline + Meta Chip Alat) */}
-      <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl">
+    <div className="space-y-5">
+      {/* Header Detail Project Seamless (Tanpa Kotak Luar di Mobile) */}
+      <div className="lg:rounded-3xl lg:border lg:border-slate-800 lg:bg-slate-900/80 lg:p-5 lg:backdrop-blur-xl">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             {onBackMobile && (
               <button
                 type="button"
                 onClick={onBackMobile}
                 aria-label="Kembali ke daftar project"
-                className="lg:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/80 text-slate-200 hover:border-cyan-400"
+                className="lg:hidden flex h-9 w-9 -ml-1.5 shrink-0 items-center justify-center rounded-full text-slate-200 hover:bg-slate-800/60"
               >
-                <ArrowLeft size={17} />
+                <ArrowLeft size={20} />
               </button>
             )}
             <span className="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider text-cyan-400 truncate">
@@ -84,7 +84,7 @@ const ProjectDetailPanel = ({
               aria-label="Status project"
               value={project.status}
               onChange={(e) => onChangeStatus(project.id, e.target.value)}
-              className="h-9 sm:h-10 rounded-xl border border-slate-700 bg-slate-950 px-2.5 sm:px-3 text-xs font-bold text-slate-100"
+              className="h-8 sm:h-9 rounded-xl border border-slate-700/80 bg-slate-900/70 px-2.5 text-xs font-bold text-slate-100"
             >
               {PROJECT_STATUSES.map((s) => (
                 <option key={s} value={s}>
@@ -101,21 +101,21 @@ const ProjectDetailPanel = ({
               <button
                 type="button"
                 onClick={() => onDeleteProject(project.id)}
-                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-400 hover:bg-rose-500 hover:text-white"
+                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-rose-400 hover:bg-rose-500/15"
                 aria-label="Hapus project"
               >
-                <Trash2 size={15} />
+                <Trash2 size={16} />
               </button>
             </IconHint>
           </div>
         </div>
 
-        <div className="mt-3 w-full">
-          <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-50 break-words">
+        <div className="mt-2 w-full">
+          <h2 className="font-display text-2xl font-bold text-slate-50 break-words leading-tight">
             {project.title}
           </h2>
           {project.notes && (
-            <p className="mt-1 text-xs sm:text-sm text-slate-300 leading-relaxed break-words">
+            <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed break-words">
               {project.notes}
             </p>
           )}

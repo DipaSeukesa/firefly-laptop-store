@@ -469,3 +469,10 @@ html[data-theme="light"],
     padding-left: 4.5rem;
   }
 }
+
+@media (max-width: 1023px) {
+  body.project-detail-mobile .app-top-navbar,
+  body.project-detail-mobile .app-bottom-navbar {
+    display: none !important;
+  }
+}

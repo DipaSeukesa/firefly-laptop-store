@@ -190,7 +190,7 @@ const Navbar = ({ logo = DEFAULT_STORE_LOGO }) => {
     <>
       {/* --- TOP HEADER BAR SEAMLESS ALA GMAIL --- */}
       <nav
-        className={`fixed top-0 left-0 right-0 z-50 h-14 sm:h-16 transition-transform duration-300 
+        className={`app-top-navbar fixed top-0 left-0 right-0 z-50 h-14 sm:h-16 transition-transform duration-300 
         ${show ? 'translate-y-0' : '-translate-y-full md:translate-y-0'} 
         bg-slate-950`}
       >
@@ -388,7 +388,7 @@ const Navbar = ({ logo = DEFAULT_STORE_LOGO }) => {
       {isAdmin && (
         <nav
           aria-label="Navigasi Workspace Mobile"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-50 min-h-[44px] bg-slate-950 border-t border-slate-800 px-1.5 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] flex items-center"
+          className="app-bottom-navbar md:hidden fixed bottom-0 left-0 right-0 z-50 min-h-[44px] bg-slate-950 border-t border-slate-800 px-1.5 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] flex items-center"
         >
           <div className="w-full flex items-center justify-around">
             {WORKSPACE_ITEMS.map(({ to, label, mobileLabel, description, Icon, color }) => {

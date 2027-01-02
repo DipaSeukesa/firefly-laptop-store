@@ -36,7 +36,7 @@ const ProjectToolsSection = ({ tools = [], assets = [], onAddTool, onRemoveTool 
   };
 
   return (
-    <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl">
+    <div className="lg:rounded-3xl lg:border lg:border-slate-800 lg:bg-slate-900/80 lg:p-5 lg:backdrop-blur-xl pt-2 lg:pt-5 border-t border-slate-800/60">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-display text-sm sm:text-base font-bold text-slate-50 flex items-center gap-2">
           <Wrench size={17} className="text-cyan-400 shrink-0" />

@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Circle, ListChecks, Trash2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Circle,
+  ListChecks,
+  Trash2,
+} from 'lucide-react';
 import IconHint from '../IconHint';
 
 const ProjectTasksSection = ({
@@ -11,6 +18,10 @@ const ProjectTasksSection = ({
 }) => {
   const [newTaskText, setNewTaskText] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(true);
+
+  const activeTasks = tasks.filter((t) => !t.done);
+  const completedTasks = tasks.filter((t) => t.done);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -24,14 +35,55 @@ const ProjectTasksSection = ({
     }
   };
 
-  return (
-    <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5 backdrop-blur-xl">
-      <h3 className="font-display text-sm sm:text-base font-bold text-slate-50 flex items-center gap-2">
-        <ListChecks size={17} className="text-emerald-400" />
-        Langkah-Langkah ({tasks.filter((t) => t.done).length}/{tasks.length})
-      </h3>
+  const renderTaskRow = (task) => (
+    <div
+      key={task.id}
+      className="flex items-center justify-between gap-3 rounded-2xl border border-slate-800/90 bg-slate-900/80 px-3.5 py-3 shadow-sm"
+    >
+      <button
+        type="button"
+        onClick={() => onToggleTask(task.id, task.done)}
+        className="flex flex-1 min-w-0 items-center gap-3 text-left"
+      >
+        {task.done ? (
+          <CheckCircle2 size={20} className="shrink-0 text-emerald-400" />
+        ) : (
+          <Circle size={20} className="shrink-0 text-slate-400" />
+        )}
+        <span
+          className={`text-sm break-words ${
+            task.done ? 'line-through text-slate-500' : 'text-slate-100'
+          }`}
+        >
+          {task.text}
+        </span>
+      </button>
 
-      <form onSubmit={handleSubmit} className="mt-3 flex gap-2">
+      <IconHint title="Hapus Langkah" description="Hapus langkah kerja ini" align="right">
+        <button
+          type="button"
+          onClick={() => onRemoveTask(task.id)}
+          className="text-slate-400 hover:text-rose-400 p-1.5 shrink-0"
+          aria-label="Hapus langkah"
+        >
+          <Trash2 size={14} />
+        </button>
+      </IconHint>
+    </div>
+  );
+
+  return (
+    <div className="lg:rounded-3xl lg:border lg:border-slate-800 lg:bg-slate-900/80 lg:p-5 lg:backdrop-blur-xl">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-display text-sm sm:text-base font-bold text-slate-50 flex items-center gap-2">
+          <ListChecks size={17} className="text-emerald-400" />
+          <span>
+            Langkah-Langkah ({completedTasks.length}/{tasks.length})
+          </span>
+        </h3>
+      </div>
+
+      <form onSubmit={handleSubmit} className="mt-2.5 flex gap-2">
         <input
           ref={inputRef}
           type="text"
@@ -39,7 +91,7 @@ const ProjectTasksSection = ({
           value={newTaskText}
           onChange={(e) => setNewTaskText(e.target.value)}
           placeholder="Tambah langkah kerja..."
-          className="flex-1 min-w-0 h-10 rounded-xl border border-slate-700 bg-slate-950 px-3.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none"
+          className="flex-1 min-w-0 h-10 rounded-xl border border-slate-700/80 bg-slate-900/80 px-3.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none"
         />
         <button
           type="submit"
@@ -54,42 +106,29 @@ const ProjectTasksSection = ({
         {tasks.length === 0 ? (
           <p className="text-xs text-slate-400 py-2">Belum ada langkah kerja.</p>
         ) : (
-          tasks.map((task) => (
-            <div
-              key={task.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950/80 px-3.5 py-3"
-            >
-              <button
-                type="button"
-                onClick={() => onToggleTask(task.id, task.done)}
-                className="flex flex-1 min-w-0 items-center gap-3 text-left"
-              >
-                {task.done ? (
-                  <CheckCircle2 size={20} className="shrink-0 text-emerald-400" />
-                ) : (
-                  <Circle size={20} className="shrink-0 text-slate-400" />
-                )}
-                <span
-                  className={`text-sm break-words ${
-                    task.done ? 'line-through text-slate-500' : 'text-slate-100'
-                  }`}
-                >
-                  {task.text}
-                </span>
-              </button>
+          <>
+            {activeTasks.map(renderTaskRow)}
 
-              <IconHint title="Hapus Langkah" description="Hapus langkah kerja ini" align="right">
+            {/* Langkah Selesai Ditaruh di Bawah (Ala Microsoft To Do) */}
+            {completedTasks.length > 0 && (
+              <div className="pt-2">
                 <button
                   type="button"
-                  onClick={() => onRemoveTask(task.id)}
-                  className="text-slate-400 hover:text-rose-400 p-1.5 shrink-0"
-                  aria-label="Hapus langkah"
+                  onClick={() => setShowCompleted((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-bold text-slate-400 hover:text-slate-200 transition-colors"
                 >
-                  <Trash2 size={14} />
+                  {showCompleted ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                  <span>Selesai {completedTasks.length}</span>
                 </button>
-              </IconHint>
-            </div>
-          ))
+
+                {showCompleted && (
+                  <div className="mt-1.5 space-y-2 opacity-85">
+                    {completedTasks.map(renderTaskRow)}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
